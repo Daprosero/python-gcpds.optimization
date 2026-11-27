@@ -61,7 +61,8 @@ def solve_sample(net: str, demand, max_time: float = MAX_TIME, weymouth: str = "
                                            weymouth_type=weymouth, initial=None,
                                            max_time=max_time).get_values()
         values = np.asarray(values, float)
-        flows = np.concatenate((values[1:-n], np.zeros(2)))  # storage in/out, as the original notebook
+        n_sto = len(pd.read_excel(net_path(net), sheet_name="sto"))
+        flows = np.concatenate((values[1:-n], np.zeros(2 * n_sto)))  # storage in/out at zero, as the original notebook
         return {"status": "ok", "objective": float(values[0]), "F": flows, "P": values[-n:],
                 "solve_seconds": float(solve_s), "wall_seconds": time.perf_counter() - t0}
     except Exception as e:  # GEKKO raises on any non-converged solve
@@ -128,14 +129,14 @@ def main(argv=None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     so = sub.add_parser("solve", help="solve the held-out samples with IPOPT")
     so.add_argument("--out", type=Path, required=True)
-    so.add_argument("--nets", nargs="+", default=list(NETS), choices=NETS)
+    so.add_argument("--nets", nargs="+", default=list(NETS), choices=NETS + ("48",))
     so.add_argument("--tips", nargs="+", default=list(TIPS), choices=TIPS)
     so.add_argument("--workers", type=int, default=1)
     so.add_argument("--max-time", type=float, default=MAX_TIME)
     so.add_argument("--weymouth", default="MPCC", choices=sorted(WEYMOUTH_DIRS))
     me = sub.add_parser("merge", help="join per-part results into one file per network")
     me.add_argument("--out", type=Path, required=True)
-    me.add_argument("--nets", nargs="+", default=list(NETS), choices=NETS)
+    me.add_argument("--nets", nargs="+", default=list(NETS), choices=NETS + ("48",))
     me.add_argument("--tips", nargs="+", default=list(TIPS), choices=TIPS)
     me.add_argument("--weymouth", default="MPCC", choices=sorted(WEYMOUTH_DIRS))
     a = ap.parse_args(argv)

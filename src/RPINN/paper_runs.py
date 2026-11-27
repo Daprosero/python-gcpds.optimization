@@ -50,6 +50,7 @@ OFFSETS = {
 
 
 def net_path(net: str) -> Path:
+    """Workbook of a network; ``"48"`` is MPNG's ng_case48 (CL-RPINN experiments, not the v1 campaign)."""
     name = "ng_caseCol_18.xlsx" if net == "Col" else f"ng_case{net}.xlsx"
     return real.DATA_DIR / "Redes" / name
 
