@@ -30,8 +30,9 @@ Newton step that carries the implicit-function gradient. The training loss is
 the normalised operating cost ``c^T F / (max(c) * sum z)`` alone.
 
 Scope: the network must be connected with at least one source whose minimum
-injection is zero, each zone fed by at most one compressor and compressors
-forming no loops.
+injection is zero, and the compressors must form no directed compression cycle
+between zones. A zone graph that is a tree (each zone fed by at most one
+compressor) uses ``ZonePressures``; any other uses ``GeneralZonePressures``.
 """
 import os
 from pathlib import Path
@@ -306,22 +307,108 @@ def zone_structure(sheets):
                     if here == n and not seen[there]:
                         offset[there] = offset[n]; offset[there, q] += sign
                         seen[there] = True; queue.append(there)
-    feeds = []
-    fed = set()
-    for a, b, r in zip(comp["fnode"].values.astype(int) - 1, comp["tnode"].values.astype(int) - 1,
-                       comp["ratio"].values):
-        if zone[b] in fed:
-            raise ValueError(f"zone of node {b + 1} is fed by more than one compressor")
-        fed.add(zone[b]); feeds.append((int(zone[a]), int(zone[b]), int(a), int(b), float(r) ** 2))
-    order, stack = [], [z for z in range(n_zones) if z not in fed]
-    while stack:
-        z = stack.pop(); order.append(z)
-        stack += [zb for za, zb, *_ in feeds if za == z]
-    if len(order) != n_zones:
-        raise ValueError("compressors form a loop between zones")
-    return {"zone": zone, "offset": offset, "feeds": feeds, "order": order,
+    feeds = [(int(zone[a]), int(zone[b]), int(a), int(b), float(r) ** 2)
+             for a, b, r in zip(comp["fnode"].values.astype(int) - 1, comp["tnode"].values.astype(int) - 1,
+                                comp["ratio"].values)]
+    fed = {zb for _, zb, *_ in feeds}
+    tree = len(fed) == len(feeds)  # every zone fed by at most one compressor
+    if tree:
+        order, stack = [], [z for z in range(n_zones) if z not in fed]
+        while stack:
+            z = stack.pop(); order.append(z)
+            stack += [zb for za, zb, *_ in feeds if za == z]
+        if len(order) != n_zones:
+            raise ValueError("compressors form a loop between zones")
+    else:
+        order = _topological_zones(n_zones, feeds)
+    return {"zone": zone, "offset": offset, "feeds": feeds, "order": order, "tree": tree,
             "lo2": inf["Pmin"].values.astype("float64") ** 2,
             "hi2": inf["Pmax"].values.astype("float64") ** 2}
+
+
+def _topological_zones(n_zones, feeds):
+    """Zones ordered so every compressor's inlet zone comes before its outlet zone (Kahn)."""
+    indeg = np.zeros(n_zones, int)
+    for _, zb, *_ in feeds:
+        indeg[zb] += 1
+    order, ready = [], [z for z in range(n_zones) if indeg[z] == 0]
+    while ready:
+        z = ready.pop(0); order.append(z)
+        for za, zb, *_ in feeds:
+            if za == z:
+                indeg[zb] -= 1
+                if indeg[zb] == 0:
+                    ready.append(zb)
+    if len(order) != n_zones:
+        raise ValueError("compressors form a directed compression cycle between zones")
+    return order
+
+
+def zone_systems(zones, tol=1e-12):
+    """Fourier-Motzkin systems of the zone levels, computed once from the zone graph.
+
+    The levels ``c`` (one per zone, squared pressure) satisfy ``A c <= beta(d)``: per zone
+    ``c_g <= U_g`` and ``-c_g <= -L_g`` (the node pressure windows, ``U_g = min_n hi2_n - d_n``,
+    ``L_g = max_n lo2_n - d_n``) and per compressor ``a -> b`` with squared ratio ``r2``
+    ``c_za - c_zb <= d_b - d_a`` and ``c_zb - r2 c_za <= r2 d_a - d_b``. ``A`` is fixed; only
+    ``beta`` depends on the Weymouth drops. Eliminating the zones in reverse topological order
+    gives, for the ``k``-th zone of ``order``, the rows that bound it given the zones before it
+    (``systems[k]``: coefficients ``C`` over zones and non-negative weights ``W`` over the base
+    rows, so a row reads ``C c <= W beta``), and ``systems[0]``, rows with no zone left whose
+    right-hand sides are all non-negative exactly when the levels have a feasible choice.
+    Redundant rows are dropped by Chernikov's rule; nothing here depends on a sample.
+    """
+    G, feeds, order = int(zones["zone"].max()) + 1, zones["feeds"], zones["order"]
+    m = 2 * G + 2 * len(feeds)
+    A = np.zeros((m, G))
+    A[np.arange(G), np.arange(G)] = 1.0
+    A[G + np.arange(G), np.arange(G)] = -1.0
+    for j, (za, zb, _, _, r2) in enumerate(feeds):
+        A[2 * G + 2 * j, [za, zb]] = (1.0, -1.0)
+        A[2 * G + 2 * j + 1, [za, zb]] = (-r2, 1.0)
+    rows = [(A[i].copy(), np.eye(m)[i]) for i in range(m)]
+    systems = {G: rows}
+    for k in range(G, 0, -1):
+        v = order[k - 1]
+        pos = [r for r in rows if r[0][v] > tol]
+        neg = [r for r in rows if r[0][v] < -tol]
+        new = [r for r in rows if abs(r[0][v]) <= tol]
+        limit = G - k + 2  # Chernikov: after t eliminations a row of t + 2 or more base rows is redundant
+        seen = set()
+        for cp, wp in pos:
+            for cn, wn in neg:
+                c = cp / cp[v] + cn / -cn[v]
+                w = wp / cp[v] + wn / -cn[v]
+                c[v] = 0.0
+                if np.count_nonzero(w > tol) > limit:
+                    continue
+                key = tuple(np.round(np.concatenate([c, w]) / max(np.abs(w).max(), tol), 10))
+                if key not in seen:
+                    seen.add(key); new.append((c, w))
+        rows = new
+        systems[k - 1] = rows
+    out = {}
+    for k in range(1, G + 1):
+        v = order[k - 1]
+        sel = [r for r in systems[k] if abs(r[0][v]) > tol]
+        out[k] = (np.array([r[0] for r in sel]), np.array([r[1] for r in sel]))
+    out[0] = np.array([r[1] for r in systems[0]]).reshape(-1, m)
+    return out
+
+
+def _zone_rhs(d, zone, feeds, lo2, hi2):
+    """``beta(d)`` of ``zone_systems``: ``[U, -L, comp rows]`` per sample."""
+    G = int(zone.max()) + 1
+    U, L = [], []
+    for z in range(G):
+        idx = np.where(zone == z)[0]
+        dz = tf.gather(d, idx, axis=1)
+        U.append(tf.reduce_min(tf.constant(hi2[idx]) - dz, axis=1))
+        L.append(tf.reduce_max(tf.constant(lo2[idx]) - dz, axis=1))
+    comp = []
+    for _, _, a, b, r2 in feeds:
+        comp += [d[:, b] - d[:, a], r2 * d[:, a] - d[:, b]]
+    return tf.stack(U + [-l for l in L] + comp, axis=1)
 
 
 def _zone_intervals(d, zone, feeds, order, lo2, hi2):
@@ -385,6 +472,58 @@ class ZonePressures(tf.keras.layers.Layer):
         return config
 
 
+class GeneralZonePressures(tf.keras.layers.Layer):
+    """``ZonePressures`` for any zone graph without a directed compression cycle.
+
+    Zones fed by several compressors and cycles between zones couple the zone levels, so the
+    tree's backward/forward passes no longer apply. ``zone_systems`` gives, for each zone in
+    topological order, the rows that bound its level given the levels already chosen; the
+    level is a scaled sigmoid inside that interval, so the pressure windows and every
+    compression window hold exactly. Used only when the zone graph is not a tree.
+    """
+
+    def __init__(self, zone, offset, feeds, order, lo2, hi2, k, systems, **kwargs):
+        super().__init__(**kwargs)
+        self.zone = np.asarray(zone, dtype="int64")
+        self.offset = np.asarray(offset, dtype="float64")
+        self.feeds = [tuple(f) for f in feeds]
+        self.order = [int(z) for z in order]
+        self.lo2 = np.asarray(lo2, dtype="float64")
+        self.hi2 = np.asarray(hi2, dtype="float64")
+        self.k = np.asarray(k, dtype="float64")
+        self.systems = {int(key): (np.asarray(v[0], "float64"), np.asarray(v[1], "float64"))
+                        for key, v in systems.items() if int(key) > 0}
+
+    def call(self, inputs):
+        f = tf.cast(inputs[0], tf.float64)
+        raw = tf.cast(inputs[1], tf.float64)
+        d = tf.matmul(f * tf.abs(f) / tf.constant(self.k), tf.constant(self.offset), transpose_b=True)
+        beta = _zone_rhs(d, self.zone, self.feeds, self.lo2, self.hi2)
+        G = len(self.order)
+        levels = [tf.zeros_like(d[:, 0])] * G
+        for step, v in enumerate(self.order, start=1):
+            C, W = self.systems[step]
+            a = C[:, v]
+            others = C.copy(); others[:, v] = 0.0
+            known = tf.matmul(tf.stack(levels, axis=1), tf.constant(others), transpose_b=True)
+            bound = (tf.matmul(beta, tf.constant(W), transpose_b=True) - known) / tf.constant(a)
+            up, lo = a > 0, a < 0
+            u = tf.reduce_min(tf.gather(bound, np.where(up)[0], axis=1), axis=1)
+            l = tf.reduce_max(tf.gather(bound, np.where(lo)[0], axis=1), axis=1)
+            u = tf.maximum(u, l)                           # an empty window marks an infeasible instance
+            levels[v] = l + (u - l) * tf.sigmoid(raw[:, v])
+        psi = tf.gather(tf.stack(levels, axis=1), self.zone, axis=1) + d
+        return tf.cast(tf.sqrt(tf.maximum(psi, 0.0)), self.compute_dtype)
+
+    def get_config(self):
+        config = super().get_config()
+        config.update({"zone": self.zone.tolist(), "offset": self.offset.tolist(),
+                       "feeds": [list(f) for f in self.feeds], "order": self.order,
+                       "lo2": self.lo2.tolist(), "hi2": self.hi2.tolist(), "k": self.k.tolist(),
+                       "systems": {k: [v[0].tolist(), v[1].tolist()] for k, v in self.systems.items()}})
+        return config
+
+
 class PipeDemand(tf.keras.layers.Layer):
     """What the pipes must deliver to each node: demand minus the decision arcs' injections.
 
@@ -426,7 +565,7 @@ class CapacityScale(tf.keras.layers.Layer):
     """
 
     def __init__(self, f_max, f_min, k, zone, offset, feeds, order, lo2, hi2, n_served,
-                 bisections=50, **kwargs):
+                 bisections=50, feasibility=None, **kwargs):
         super().__init__(**kwargs)
         self.f_max = np.abs(np.asarray(f_max, dtype="float64"))
         self.f_min = np.abs(np.asarray(f_min, dtype="float64"))
@@ -439,11 +578,20 @@ class CapacityScale(tf.keras.layers.Layer):
         self.hi2 = np.asarray(hi2, dtype="float64")
         self.n_served = int(n_served)
         self.bisections = int(bisections)
+        # General zone graphs (see ``zone_systems``): rows with no zone left; ``None`` keeps the tree test.
+        self.feasibility = None if feasibility is None else np.asarray(feasibility, dtype="float64")
 
     def _feasible(self, drop, s):
         d = s[:, None] * tf.matmul(drop, tf.constant(self.offset), transpose_b=True)
-        lo, hi = _zone_intervals(d, self.zone, self.feeds, self.order, self.lo2, self.hi2)
         tol = 1e-9 * float(self.hi2.max())
+        if self.feasibility is not None:
+            beta = _zone_rhs(d, self.zone, self.feeds, self.lo2, self.hi2)
+            # every zone keeps a non-empty own window, and every eliminated row holds
+            G = int(self.zone.max()) + 1
+            own = beta[:, :G] + beta[:, G:2 * G] >= -tol
+            rest = tf.matmul(beta, tf.constant(self.feasibility), transpose_b=True) >= -tol
+            return tf.logical_and(tf.reduce_all(own, axis=1), tf.reduce_all(rest, axis=1))
+        lo, hi = _zone_intervals(d, self.zone, self.feeds, self.order, self.lo2, self.hi2)
         return tf.reduce_all(tf.stack([lo[z] <= hi[z] + tol for z in lo], axis=1), axis=1)
 
     def call(self, inputs):
@@ -472,6 +620,8 @@ class CapacityScale(tf.keras.layers.Layer):
                        "feeds": [list(f) for f in self.feeds], "order": self.order,
                        "lo2": self.lo2.tolist(), "hi2": self.hi2.tolist(),
                        "n_served": self.n_served, "bisections": self.bisections})
+        if self.feasibility is not None:
+            config["feasibility"] = self.feasibility.tolist()
         return config
 
 
@@ -552,9 +702,11 @@ def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",
     # Solver 2: the pipes deliver what each node still needs, rotated around each loop by Weymouth.
     rhs = PipeDemand(A[1:, dec], classes, N, name="pipe_demand")([decisions, In])
     f_pipes = PipeFlows(pipes["pinv"], pipes["loops"], pipes["k"], name="pipe_flows")(rhs)
+    systems = None if zones["tree"] else zone_systems(zones)
     decisions, f_pipes, _ = CapacityScale(sh["pipe"]["Fg_max"].values, sh["pipe"]["Fg_min"].values, pipes["k"],
                                           zones["zone"], zones["offset"], zones["feeds"], zones["order"],
                                           zones["lo2"], zones["hi2"], nw + nc,
+                                          feasibility=None if systems is None else systems[0],
                                           name="capacity")([decisions, f_pipes, In])
     arcs = AssembleArcs(nw, name="arcs")([decisions, f_pipes])
     F = FlowVector(nw + npi + nc, classes, N, 2 * len(sh["sto"]), name="F")(arcs)
@@ -565,8 +717,12 @@ def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",
                    kernel_initializer=initializer)(x1)
         x1 = BatchNormalization()(x1)
     raw_levels = Dense(int(zones["zone"].max()) + 1, kernel_initializer=initializer, name="raw_levels")(x1)
-    P = ZonePressures(zones["zone"], zones["offset"], zones["feeds"], zones["order"],
-                      zones["lo2"], zones["hi2"], pipes["k"], name="P")([f_pipes, raw_levels])
+    if systems is None:   # tree zone graph: the original closure, unchanged
+        P = ZonePressures(zones["zone"], zones["offset"], zones["feeds"], zones["order"],
+                          zones["lo2"], zones["hi2"], pipes["k"], name="P")([f_pipes, raw_levels])
+    else:
+        P = GeneralZonePressures(zones["zone"], zones["offset"], zones["feeds"], zones["order"],
+                                 zones["lo2"], zones["hi2"], pipes["k"], systems, name="P")([f_pipes, raw_levels])
 
     cost = cost_vector(sh)
     scale = float(cost.max())

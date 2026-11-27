@@ -162,13 +162,43 @@ def test_gradients_cross_every_closure():
         assert max(np.abs(g.numpy()).max() for g in grads) > 0.0
 
 
-def test_zone_fed_by_two_compressors_is_refused():
+def test_zone_fed_by_two_compressors_is_a_general_zone_graph():
     sheets = v2.read_network(str(NETS["8"][0]))
     comp = sheets["comp"].copy()
     comp.loc[len(comp)] = comp.iloc[1]          # a second compressor into the same zone
     sheets["comp"] = comp
-    with pytest.raises(ValueError, match="more than one compressor"):
+    z = v2.zone_structure(sheets)
+    assert not z["tree"] and sorted(z["order"]) == list(range(int(z["zone"].max()) + 1))
+
+
+def test_directed_compression_cycle_is_refused():
+    sheets = v2.read_network(str(NETS["8"][0]))
+    comp = sheets["comp"].copy()
+    back = comp.iloc[1].copy()
+    back["fnode"], back["tnode"] = 4, 2          # zone of nodes 4-8 back into the zone of nodes 1-2
+    comp.loc[len(comp)] = back
+    sheets["comp"] = comp
+    with pytest.raises(ValueError, match="loop between zones"):   # still one feeder per zone: tree path
         v2.zone_structure(sheets)
+    twice = comp.copy()
+    twice.loc[len(twice)] = comp.iloc[0]                            # zone 3 now fed twice: general path
+    sheets["comp"] = twice
+    with pytest.raises(ValueError, match="directed compression cycle"):
+        v2.zone_structure(sheets)
+
+
+def test_general_layer_reproduces_the_tree_layer_on_a_tree():
+    path, _ = NETS["8"]
+    sh = v2.read_network(str(path))
+    z, pipes = v2.zone_structure(sh), v2.pipe_structure(sh)
+    rng = np.random.default_rng(0)
+    f = tf.constant(rng.normal(0, 5, (64, len(sh["pipe"]))), tf.float64)
+    raw = tf.constant(rng.normal(0, 2, (64, int(z["zone"].max()) + 1)), tf.float64)
+    tree = v2.ZonePressures(z["zone"], z["offset"], z["feeds"], z["order"], z["lo2"], z["hi2"], pipes["k"],
+                            dtype="float64")([f, raw]).numpy()
+    general = v2.GeneralZonePressures(z["zone"], z["offset"], z["feeds"], z["order"], z["lo2"], z["hi2"],
+                                      pipes["k"], v2.zone_systems(z), dtype="float64")([f, raw]).numpy()
+    np.testing.assert_allclose(general, tree, rtol=1e-10)
 
 
 def test_two_classes_fill_their_own_user_blocks():
@@ -223,3 +253,53 @@ def test_float64_prediction_passes_the_shared_check_on_the_ipopt_samples(tmp_pat
     assert pred["P"].dtype == np.float64 and len(pred["X"]) == 320
     c = fz.check(str(poc_runs.net_path("8")), pred["X"], pred["F"], pred["P"])
     assert c["solved"].all(), {k: float(c[k].max()) for k in fz.FAMILIES}
+
+
+@pytest.mark.parametrize("floatx", ["float32", "float64"])
+def test_tree_networks_predict_exactly_what_the_poc_model_predicted(floatx):
+    """Golden outputs of the net-8 proof-of-concept weights, frozen at commit 9537792 before the general zone closure."""
+    from pathlib import Path
+    from RPINN import paper_runs as pr
+    data = Path(__file__).parent / "data"
+    gold = np.load(data / "clrpinn_poc_8_S_golden.npz")
+    tf.keras.backend.set_floatx(floatx)
+    try:
+        m = v2.flow_model_v2(str(NETS["8"][0]), seed=pr._seed(0, "clrpinn", "8", "S"))
+        m.load_weights(str(data / "clrpinn_poc_8_S_seed0.weights.h5"))
+        out = m.predict(gold["X"].astype(floatx), verbose=0)
+    finally:
+        tf.keras.backend.set_floatx("float32")
+    for k in ("F", "P", "Cost"):
+        np.testing.assert_array_equal(out[k], gold[f"{k}_{floatx}"])
+
+
+def _net48():
+    from CLRPINN import net48
+    return str(net48.net_path()), net48
+
+
+def test_ng_case48_untrained_outputs_pass_the_shared_check():
+    from CLRPINN import feasibility as fz
+    path, net48 = _net48()
+    tf.keras.backend.set_floatx("float64")
+    try:
+        m = v2.flow_model_v2(path, seed=0)
+        X = np.concatenate([net48.scenario_demands(t, n=32) for t in "SMD"]).astype("float64")
+        o = m.predict(X, verbose=0)
+    finally:
+        tf.keras.backend.set_floatx("float32")
+    c = fz.check(path, X, o["F"], o["P"])
+    assert c["solved"].all(), {k: float(c[k].max()) for k in fz.FAMILIES}
+
+
+def test_ng_case48_gradient_reaches_the_level_outputs_and_trains():
+    path, net48 = _net48()
+    m = v2.flow_model_v2(path, seed=0)
+    X = net48.scenario_demands("D", n=64)
+    with tf.GradientTape() as tape:
+        out = m(X, training=True)
+        psum = tf.reduce_sum(out["P"])
+    g = tape.gradient(psum, m.get_layer("raw_levels").kernel)
+    assert g is not None and float(tf.reduce_max(tf.abs(g))) > 0
+    h = m.fit(X, {"Cost": np.zeros((len(X), 1), "float32")}, epochs=2, batch_size=32, verbose=0)
+    assert np.isfinite(h.history["loss"]).all()
