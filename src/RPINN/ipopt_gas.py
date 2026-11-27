@@ -1,7 +1,9 @@
 """IPOPT reference solver of the RPINN paper (GEKKO, MPCC Weymouth).
 
-Ported verbatim from `RPINN/Notebooks/original/Classic_solution.ipynb`; the only
-addition is `max_time`, a per-solve wall-time cap in seconds.
+Ported verbatim from `RPINN/Notebooks/original/Classic_solution.ipynb`; the additions are
+`max_time`, a per-solve wall-time cap in seconds, and `weymouth_type='smooth'` (IPOPT*), the
+same Weymouth equation written as ``f |f| = K (p_i^2 - p_j^2)``: the same feasible set and
+optimum, without the signum and square root whose slope is infinite at zero pressure drop.
 """
 import numpy as np
 import pandas as pd
@@ -230,6 +232,8 @@ class Natural_gas_flow:
             self.weymouth_Taylor()
         elif self.weymouth_type == 'tanh':
             self.weymouth_tanh()
+        elif self.weymouth_type == 'smooth':
+            self.weymouth_smooth()
     # (2.24)
     def gas_balance(self):
         ftrans_max = self.pipe['Fg_max'].values
@@ -280,6 +284,15 @@ class Natural_gas_flow:
             p = press2[i_index] - press2[j_index]
             K = self.Kij[i]#f[i]== self.m.sign2(p) * self.m.sqrt( K* self.m.abs2(p))
             self.m.Equation(f[i]== self.m.sign2(p) * self.m.sqrt( K* self.m.abs2(p)))#self.m.sign2(f[i]) * f[i]**2 == p*K)
+
+    def weymouth_smooth(self):
+        """IPOPT*: ``f |f| = K (p_i^2 - p_j^2)``, continuously differentiable (slope 2|f|)."""
+        f = (self.net_flow(self.X).reshape(-1,))
+        press2 = np.array(self.X[-self.N:]) ** 2
+        for i in range(self.P):
+            i_index = (self.pipe['fnode'] - 1)[i]
+            j_index = (self.pipe['tnode'] - 1)[i]
+            self.m.Equation(f[i] * self.m.abs(f[i]) == self.Kij[i] * (press2[i_index] - press2[j_index]))
 
     def weymouth_tanh(self):
         f = (self.net_flow(self.X).reshape(-1,))

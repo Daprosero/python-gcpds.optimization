@@ -15,6 +15,9 @@ wells, pipes, compressors, unsupplied gas per user class, storage), ``P`` (press
 ``objective``, ``solve_seconds`` (IPOPT's own time), ``wall_seconds`` and ``status``
 (``ok`` or the failure text). A run split into parts (``RPINN.kaggle_units``) writes
 ``{net}_part{k}.npz`` files that ``merge`` joins into ``{net}.npz``.
+
+``--weymouth smooth`` solves with IPOPT* (``f |f| = K (p_i^2 - p_j^2)``, see ``RPINN.ipopt_gas``)
+and writes under ``DIR/{tip}/ipopt_star/`` instead of ``DIR/{tip}/ipopt/``.
 """
 from __future__ import annotations
 
@@ -32,6 +35,7 @@ from RPINN.ipopt_gas import Natural_gas_flow
 from RPINN.paper_runs import IPOPT_SAMPLES, NETS, TIPS, net_path
 
 MAX_TIME = 60
+WEYMOUTH_DIRS = {"MPCC": "ipopt", "smooth": "ipopt_star"}
 
 
 def _network_with_demand(net: str, demand: np.ndarray) -> pd.ExcelFile:
@@ -48,13 +52,13 @@ def _network_with_demand(net: str, demand: np.ndarray) -> pd.ExcelFile:
     return pd.ExcelFile(io.BytesIO(buf.getvalue()))
 
 
-def solve_sample(net: str, demand, max_time: float = MAX_TIME) -> dict:
+def solve_sample(net: str, demand, max_time: float = MAX_TIME, weymouth: str = "MPCC") -> dict:
     demand = np.asarray(demand, float)
     n = len(demand)
     t0 = time.perf_counter()
     try:
         solve_s, values = Natural_gas_flow(_network_with_demand(net, demand), disp=False,
-                                           weymouth_type="MPCC", initial=None,
+                                           weymouth_type=weymouth, initial=None,
                                            max_time=max_time).get_values()
         values = np.asarray(values, float)
         flows = np.concatenate((values[1:-n], np.zeros(2)))  # storage in/out, as the original notebook
@@ -70,11 +74,12 @@ def _solve_args(args):
 
 
 def run_network(out: Path, tip: str, net: str, workers: int = 1, max_time: float = MAX_TIME,
-                limit: int = IPOPT_SAMPLES, start: int = 0, part: int | None = None) -> dict:
+                limit: int = IPOPT_SAMPLES, start: int = 0, part: int | None = None,
+                weymouth: str = "MPCC") -> dict:
     """Solve held-out samples ``start:limit``; ``part`` writes ``{net}_part{part}.npz`` instead of ``{net}.npz``."""
     out = Path(out)
     X = np.load(out / tip / "split" / f"{net}_test.npy")[start:limit].astype(float)
-    jobs = [(net, x, max_time) for x in X]
+    jobs = [(net, x, max_time, weymouth) for x in X]
     if workers > 1:
         with ProcessPoolExecutor(workers) as ex:
             res = list(ex.map(_solve_args, jobs))
@@ -93,15 +98,15 @@ def run_network(out: Path, tip: str, net: str, workers: int = 1, max_time: float
         "max_time": max_time,
         "start": start,
     }
-    d = out / tip / "ipopt"
+    d = out / tip / WEYMOUTH_DIRS[weymouth]
     d.mkdir(parents=True, exist_ok=True)
     np.savez(d / (f"{net}.npz" if part is None else f"{net}_part{part}.npz"), **rec)
     return rec
 
 
-def merge_parts(out: Path, tip: str, net: str) -> dict:
+def merge_parts(out: Path, tip: str, net: str, weymouth: str = "MPCC") -> dict:
     """Join ``{net}_part*.npz`` (ordered by their first sample) into ``{net}.npz``."""
-    d = Path(out) / tip / "ipopt"
+    d = Path(out) / tip / WEYMOUTH_DIRS[weymouth]
     parts = sorted((dict(np.load(f)) for f in d.glob(f"{net}_part*.npz")), key=lambda r: int(r["start"]))
     if not parts:
         raise FileNotFoundError(f"no IPOPT parts for {tip}/{net} in {d}")
@@ -127,21 +132,23 @@ def main(argv=None) -> None:
     so.add_argument("--tips", nargs="+", default=list(TIPS), choices=TIPS)
     so.add_argument("--workers", type=int, default=1)
     so.add_argument("--max-time", type=float, default=MAX_TIME)
+    so.add_argument("--weymouth", default="MPCC", choices=sorted(WEYMOUTH_DIRS))
     me = sub.add_parser("merge", help="join per-part results into one file per network")
     me.add_argument("--out", type=Path, required=True)
     me.add_argument("--nets", nargs="+", default=list(NETS), choices=NETS)
     me.add_argument("--tips", nargs="+", default=list(TIPS), choices=TIPS)
+    me.add_argument("--weymouth", default="MPCC", choices=sorted(WEYMOUTH_DIRS))
     a = ap.parse_args(argv)
     if a.cmd == "merge":
         for tip in a.tips:
             for net in a.nets:
-                rec = merge_parts(a.out, tip, net)
+                rec = merge_parts(a.out, tip, net, a.weymouth)
                 print(json.dumps({"tip": tip, "net": net, "samples": len(rec["status"]),
                                   "converged": int((rec["status"] == "ok").sum())}), flush=True)
         return
     for tip in a.tips:
         for net in a.nets:
-            rec = run_network(a.out, tip, net, workers=a.workers, max_time=a.max_time)
+            rec = run_network(a.out, tip, net, workers=a.workers, max_time=a.max_time, weymouth=a.weymouth)
             ok = rec["status"] == "ok"
             print(json.dumps({"tip": tip, "net": net, "converged": int(ok.sum()), "samples": len(ok),
                               "wall_seconds": round(float(rec["wall_seconds"].sum()), 1)}), flush=True)

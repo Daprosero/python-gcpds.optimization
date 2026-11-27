@@ -44,3 +44,12 @@ def test_non_finite_values_are_unsolved(exact):
     X, F, P = (a.copy() for a in exact)
     P[0, 0] = np.nan
     assert not fz.check(PATH, X, F, P)["solved"].any()
+
+
+def test_ipopt_star_solutions_pass_the_shared_check():
+    from RPINN import ipopt_runs
+    X = np.load(pf.RUN / "S" / "split" / "8_test.npy")[:3].astype(float)
+    res = [ipopt_runs.solve_sample("8", x, weymouth="smooth") for x in X]
+    assert all(r["status"] == "ok" for r in res)
+    F = np.array([r["F"] for r in res]); P = np.array([r["P"] for r in res])
+    assert fz.check(PATH, X, F, P)["solved"].all()
