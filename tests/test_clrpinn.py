@@ -213,3 +213,13 @@ def test_poc_run_writes_its_products_on_the_v1_samples(tmp_path):
     np.testing.assert_array_equal(pred["X"], X_test[:4])
     assert pred["F"].shape[0] == 4 and pred["predict_seconds"].shape == (4,)
     assert rec["balance_max"] < 1e-4 and len(rec["epoch_seconds"]) == 1
+
+
+def test_float64_prediction_passes_the_shared_check_on_the_ipopt_samples(tmp_path):
+    from CLRPINN import feasibility as fz
+    from CLRPINN import poc_runs
+    poc_runs.run_poc(tmp_path, net="8", tip="S", epochs=1, verbose=0)
+    pred = np.load(tmp_path / "S" / "pred_8_seed0.npz")
+    assert pred["P"].dtype == np.float64 and len(pred["X"]) == 320
+    c = fz.check(str(poc_runs.net_path("8")), pred["X"], pred["F"], pred["P"])
+    assert c["solved"].all(), {k: float(c[k].max()) for k in fz.FAMILIES}

@@ -98,8 +98,8 @@ class BalancedFlows(tf.keras.layers.Layer):
     Inputs are ``(raw, z)``: one raw value per arc and the demand per node
     and class. ``groups`` (k x N, optional) sums node balances into group
     balances -- one row per zone -- and gives one ``nu`` per group; without it
-    every node has its own ``nu``. The solve runs in float64; the output is
-    float32.
+    every node has its own ``nu``. The solve runs in float64; the output takes the
+    layer's compute dtype (float32 by default, float64 under ``set_floatx("float64")``).
     """
 
     def __init__(self, incidence, lo, hi, iterations=100, groups=None, max_step=5.0, **kwargs):
@@ -179,7 +179,7 @@ class BalancedFlows(tf.keras.layers.Layer):
         hess = tf.stop_gradient(tf.einsum("ne,be,me->bnm", Ar, span_d * s * (1.0 - s), Ar)) + 1e-9 * eye
         lam = lam - tf.linalg.solve(hess, grad[..., None])[..., 0]
         flows = lo_d + span_d * tf.sigmoid(raw + tf.matmul(lam, Ar))
-        return tf.cast(flows, tf.float32)
+        return tf.cast(flows, self.compute_dtype)
 
     def get_config(self):
         config = super().get_config()
@@ -210,7 +210,7 @@ class FlowVector(tf.keras.layers.Layer):
         zeros = tf.zeros_like(unsupplied[:, :self.nodes])
         blocks = [unsupplied[:, self.classes.index(k) * self.nodes:(self.classes.index(k) + 1) * self.nodes]
                   if k in self.classes else zeros for k in DEMAND_CLASSES]
-        storage = tf.zeros_like(head[:, :1]) * tf.zeros((1, self.n_storage))
+        storage = tf.zeros_like(head[:, :1]) * tf.zeros((1, self.n_storage), dtype=head.dtype)
         return tf.concat([head] + blocks + [storage], axis=-1)
 
     def get_config(self):
@@ -250,7 +250,7 @@ class PipeFlows(tf.keras.layers.Layer):
         rhs = tf.cast(rhs, tf.float64)
         f0 = tf.matmul(rhs, tf.constant(self.pinv), transpose_b=True)
         if self.loops.shape[1] == 0:
-            return tf.cast(f0, tf.float32)
+            return tf.cast(f0, self.compute_dtype)
         Z, k = tf.constant(self.loops), tf.constant(self.k)
         L = self.loops.shape[1]
 
@@ -280,7 +280,7 @@ class PipeFlows(tf.keras.layers.Layer):
         f = f0 + tf.matmul(t, Z, transpose_b=True)
         g, h = grad_hess(f)
         t = t - tf.linalg.solve(tf.stop_gradient(h), g[..., None])[..., 0]  # implicit gradient
-        return tf.cast(f0 + tf.matmul(t, Z, transpose_b=True), tf.float32)
+        return tf.cast(f0 + tf.matmul(t, Z, transpose_b=True), self.compute_dtype)
 
     def get_config(self):
         config = super().get_config()
@@ -375,7 +375,7 @@ class ZonePressures(tf.keras.layers.Layer):
             level[z] = l + (u - l) * tf.sigmoid(raw[:, z])
         levels = tf.stack([level[z] for z in range(len(level))], axis=1)
         psi = tf.gather(levels, self.zone, axis=1) + d
-        return tf.cast(tf.sqrt(tf.maximum(psi, 0.0)), tf.float32)
+        return tf.cast(tf.sqrt(tf.maximum(psi, 0.0)), self.compute_dtype)
 
     def get_config(self):
         config = super().get_config()
@@ -401,7 +401,7 @@ class PipeDemand(tf.keras.layers.Layer):
         arcs, z = tf.cast(inputs[0], tf.float64), tf.cast(inputs[1], tf.float64)
         injected = tf.matmul(arcs, tf.constant(self.decision), transpose_b=True)
         demand = tf.add_n(tf.split(z, len(self.classes), axis=-1))
-        return tf.cast(demand - injected, tf.float32)
+        return tf.cast(demand - injected, self.compute_dtype)
 
     def get_config(self):
         config = super().get_config()
@@ -462,8 +462,8 @@ class CapacityScale(tf.keras.layers.Layer):
         theta = tf.where(fits, theta_q, tf.stop_gradient(tf.sqrt(a)))[:, None]
         served, unsupplied = x[:, :self.n_served], x[:, self.n_served:]
         unsupplied = z - theta * (z - unsupplied)
-        return (tf.cast(tf.concat([theta * served, unsupplied], 1), tf.float32),
-                tf.cast(theta * f, tf.float32), tf.cast(theta, tf.float32))
+        return (tf.cast(tf.concat([theta * served, unsupplied], 1), self.compute_dtype),
+                tf.cast(theta * f, self.compute_dtype), tf.cast(theta, self.compute_dtype))
 
     def get_config(self):
         config = super().get_config()
