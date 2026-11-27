@@ -199,3 +199,17 @@ def test_positive_source_minimum_is_refused(tmp_path):
 def test_invalid_classes_are_refused(classes):
     with pytest.raises(ValueError, match="classes"):
         v2.flow_model_v2(str(NETS["8"][0]), classes=classes)
+
+
+def test_poc_run_writes_its_products_on_the_v1_samples(tmp_path):
+    from CLRPINN import poc_runs
+    from RPINN import paper_runs as pr
+    rec = poc_runs.run_poc(tmp_path, net="8", tip="S", epochs=1, n=400, test_samples=4, verbose=0)
+    d = tmp_path / "S"
+    for name in ("model_8_seed0.weights.h5", "record_8_seed0.json", "pred_8_seed0.npz"):
+        assert (d / name).is_file()
+    pred = np.load(d / "pred_8_seed0.npz")
+    _, X_test = pr.held_out_split("8", "S", n=400)
+    np.testing.assert_array_equal(pred["X"], X_test[:4])
+    assert pred["F"].shape[0] == 4 and pred["predict_seconds"].shape == (4,)
+    assert rec["balance_max"] < 1e-4 and len(rec["epoch_seconds"]) == 1
