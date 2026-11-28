@@ -108,6 +108,27 @@ def test_pipe_flow_solver_stops_once_the_loops_close(net):
     np.testing.assert_allclose(early(rhs).numpy(), full(rhs).numpy(), rtol=0, atol=1e-9)
 
 
+@pytest.mark.parametrize("weight", [0.5, 2.0])
+def test_unsupplied_weight_keeps_balance_and_bounds(weight):
+    path, z = _real_demand("8")
+    z = z.astype("float64")
+    sh = v2.read_network(path)
+    A, lo, hi = v2.augmented_network(sh, ("Res",))
+    raw = np.random.default_rng(4).normal(0, 3, size=(len(z), A.shape[1]))
+    zz = tf.constant(z, tf.float64)
+    f = v2.BalancedFlows(A, lo, hi, iterations=200, slack_weight=weight, dtype="float64")([tf.constant(raw), zz]).numpy()
+    hi_s = np.concatenate([np.broadcast_to(hi[~np.isnan(hi)], (len(z), int((~np.isnan(hi)).sum()))), z], axis=1)
+    assert (f >= lo - 1e-9).all() and (f <= hi_s + 1e-9).all()
+    b = np.hstack([-z.sum(1, keepdims=True), z])
+    assert np.abs(f @ A.T - b).max() < 1e-8
+    # Weight 1 is the original closure.
+    same = v2.BalancedFlows(A, lo, hi, iterations=200, slack_weight=1.0)([tf.constant(raw), zz]).numpy()
+    base = v2.BalancedFlows(A, lo, hi, iterations=200)([tf.constant(raw), zz]).numpy()
+    np.testing.assert_array_equal(same, base)
+    with pytest.raises(ValueError):
+        v2.BalancedFlows(A, lo, hi, slack_weight=0.0)
+
+
 def _ipopt(net, scenario="M"):
     path, k = NETS[net]
     load = lambda name: np.asarray(sio.loadmat(v2.DATA_DIR / scenario / "MAPE" / name)["inputs"][0][k], float)
