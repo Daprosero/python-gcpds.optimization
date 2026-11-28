@@ -108,6 +108,33 @@ def test_pipe_flow_solver_stops_once_the_loops_close(net):
     np.testing.assert_allclose(early(rhs).numpy(), full(rhs).numpy(), rtol=0, atol=1e-9)
 
 
+def test_capacity_frontier_search_matches_the_bisection_on_cut_samples():
+    """The Newton frontier search returns the bisection's pressure factor, feasible, in far fewer steps."""
+    from CLRPINN import poc_runs
+    path = str(poc_runs.net_path("48"))
+    X = poc_runs.held_out_split("48", "D", n=640)[1][:128].astype("float32")
+    model = v2.flow_model_v2(path, seed=0)
+    layer = model.get_layer("capacity")
+    x, f, z = (tf.cast(t, tf.float64) for t in Model(model.inputs, list(layer.input))(X))
+    lim = tf.where(f >= 0, layer.f_max, layer.f_min)
+    top = tf.minimum(tf.constant(1.0, tf.float64),
+                     tf.reduce_min(tf.concat([lim / tf.maximum(tf.abs(f), 1e-12), tf.ones_like(f[:, :1])], 1), 1)) ** 2
+    drop = f * tf.abs(f) / layer.k
+    fits = layer._feasible(drop, top)
+    cut = ~fits.numpy()
+    assert cut.sum() > 10
+    a, b = tf.zeros_like(top), top
+    for _ in range(50):
+        m = 0.5 * (a + b)
+        ok = layer._feasible(drop, m)
+        a, b = tf.where(ok, m, a), tf.where(ok, b, m)
+    s = layer._frontier(drop, top, fits).numpy()
+    assert layer._feasible(drop, tf.constant(s)).numpy().all()
+    np.testing.assert_allclose(np.sqrt(s[cut]), np.sqrt(a.numpy()[cut]), rtol=0, atol=1e-8)
+    layer.bisections = 5
+    np.testing.assert_allclose(layer._frontier(drop, top, fits).numpy()[cut], s[cut], rtol=0, atol=1e-12)
+
+
 def _ipopt(net, scenario="M"):
     path, k = NETS[net]
     load = lambda name: np.asarray(sio.loadmat(v2.DATA_DIR / scenario / "MAPE" / name)["inputs"][0][k], float)

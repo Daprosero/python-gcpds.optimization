@@ -598,8 +598,9 @@ class CapacityScale(tf.keras.layers.Layer):
     ``theta^2``, so balance and Weymouth stay exact; ``theta = 0`` (nothing
     served) is always feasible. ``theta`` is the largest value at most 1 with
     every pipe inside its limits and every zone level interval non-empty.
-    The pipe part is a closed-form minimum; the pressure part is found by
-    bisection on ``theta^2`` (feasibility is monotone in it) and carries the
+    The pipe part is a closed-form minimum; the pressure part is found by a
+    safeguarded Newton search on ``theta^2`` (the smallest margin is concave in
+    it, see ``_frontier``) and carries the
     implicit derivative of its frontier (``_implicit_scale``). Outputs ``(decisions, pipes, theta)`` after scaling; the gas not
     served is added to the unsupplied arcs.
     """
@@ -642,6 +643,40 @@ class CapacityScale(tf.keras.layers.Layer):
         tol = 1e-9 * float(self.hi2.max())
         return tf.reduce_all(self._margins(drop, s) >= -tol, axis=1)
 
+    def _frontier(self, drop, top, fits):
+        """Largest feasible squared scale ``s`` in ``[0, top]`` for the samples that do not fit at ``top``.
+
+        The smallest margin ``R(s)`` is concave in ``s`` (a minimum of linear pieces, and the
+        eliminated rows are non-negative combinations), so a Newton step from an infeasible
+        ``b`` never passes the frontier: it lands on it after a few pieces. A step that leaves
+        the bracket ``(a, b)`` falls back to the midpoint, so the worst case is the bisection.
+        ``self.bisections`` caps the iterations.
+        """
+        tol = 1e-9 * float(self.hi2.max())
+
+        def margin(s):
+            with tf.GradientTape() as tape:
+                tape.watch(s)
+                r = tf.reduce_min(self._margins(drop, s), axis=1)
+            return r, tape.gradient(r, s)
+
+        def body(i, a, b, r_b, g_b, done):
+            step = b - r_b / tf.where(g_b < 0, g_b, -tf.ones_like(g_b))
+            newton = (g_b < 0) & (step > a) & (step < b)
+            c = tf.where(newton, step, 0.5 * (a + b))
+            r_c, g_c = margin(c)
+            ok = r_c >= -tol
+            keep = done | ok
+            a = tf.where(done, a, tf.where(ok, c, a))
+            b, r_b, g_b = (tf.where(keep, u, v) for u, v in ((b, c), (r_b, r_c), (g_b, g_c)))
+            done = done | (ok & newton) | (b - a <= 1e-15 * top)
+            return i + 1, a, b, r_b, g_b, done
+
+        r0, g0 = margin(top)
+        loop = (tf.constant(0), tf.where(fits, top, tf.zeros_like(top)), top, r0, g0, fits)
+        _, a, *_ = tf.while_loop(lambda i, *v: (i < self.bisections) & ~tf.reduce_all(v[-1]), body, loop)
+        return tf.stop_gradient(a)
+
     def _implicit_scale(self, drop_g, s_star):
         """``s*`` in value, with the implicit derivative of the bisection frontier as gradient.
 
@@ -669,12 +704,8 @@ class CapacityScale(tf.keras.layers.Layer):
         drop = tf.stop_gradient(drop_g)
         top = tf.stop_gradient(theta_q) ** 2
         fits = self._feasible(drop, top)
-        a, b = tf.zeros_like(top), top
-        for _ in range(self.bisections):
-            m = 0.5 * (a + b)
-            ok = self._feasible(drop, m)
-            a, b = tf.where(ok, m, a), tf.where(ok, b, m)
-        # Pressure-bound factor: value of the bisection, gradient of the implicit frontier.
+        a = self._frontier(drop, top, fits)
+        # Pressure-bound factor: value of the search, gradient of the implicit frontier.
         theta = tf.where(fits, theta_q, tf.sqrt(self._implicit_scale(drop_g, a)))[:, None]
         served, unsupplied = x[:, :self.n_served], x[:, self.n_served:]
         unsupplied = z - theta * (z - unsupplied)
