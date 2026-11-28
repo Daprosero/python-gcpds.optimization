@@ -91,6 +91,23 @@ def test_balance_solver_stops_once_the_balance_closes(net):
     np.testing.assert_allclose(early([raw, z]).numpy(), full([raw, z]).numpy(), rtol=0, atol=1e-9)
 
 
+@pytest.mark.parametrize("net", ["8", "48"])
+def test_pipe_flow_solver_stops_once_the_loops_close(net):
+    from CLRPINN import poc_runs
+    path = str(poc_runs.net_path(net))
+    X = poc_runs.held_out_split(net, "M", n=640)[1][:128].astype("float32")
+    model = v2.flow_model_v2(path, seed=0)
+    rhs = Model(model.inputs, model.get_layer("pipe_demand").output)(X)
+    ps = v2.pipe_structure(v2.read_network(path))
+    early = v2.PipeFlows(ps["pinv"], ps["loops"], ps["k"], dtype="float64")
+    full = v2.PipeFlows(ps["pinv"], ps["loops"], ps["k"], tol=0.0, dtype="float64")
+    f0 = tf.matmul(tf.cast(rhs, tf.float64), tf.constant(ps["pinv"]), transpose_b=True)
+    assert int(full.solve(f0)[1]) == 50
+    assert int(early.solve(f0)[1]) < 50
+    # The closing implicit Newton step takes both to the same flows.
+    np.testing.assert_allclose(early(rhs).numpy(), full(rhs).numpy(), rtol=0, atol=1e-9)
+
+
 def _ipopt(net, scenario="M"):
     path, k = NETS[net]
     load = lambda name: np.asarray(sio.loadmat(v2.DATA_DIR / scenario / "MAPE" / name)["inputs"][0][k], float)
@@ -273,7 +290,11 @@ def test_float64_prediction_passes_the_shared_check_on_the_ipopt_samples(tmp_pat
 
 @pytest.mark.parametrize("floatx", ["float32", "float64"])
 def test_tree_networks_predict_exactly_what_the_poc_model_predicted(floatx):
-    """Golden outputs of the net-8 proof-of-concept weights, frozen at commit 9537792 before the general zone closure."""
+    """Golden outputs of the net-8 proof-of-concept weights, frozen at commit 9537792 before the general zone closure.
+
+    float32 stays byte-identical. float64 agrees to 1e-12: since the loop-flow solver stops once
+    its loops close, the last bit of a float64 flow can differ (measured 3.6e-15).
+    """
     from pathlib import Path
     from RPINN import paper_runs as pr
     data = Path(__file__).parent / "data"
@@ -286,7 +307,10 @@ def test_tree_networks_predict_exactly_what_the_poc_model_predicted(floatx):
     finally:
         tf.keras.backend.set_floatx("float32")
     for k in ("F", "P", "Cost"):
-        np.testing.assert_array_equal(out[k], gold[f"{k}_{floatx}"])
+        if floatx == "float32":
+            np.testing.assert_array_equal(out[k], gold[f"{k}_{floatx}"])
+        else:
+            np.testing.assert_allclose(out[k], gold[f"{k}_{floatx}"], rtol=0, atol=1e-12)
 
 
 def _net48():

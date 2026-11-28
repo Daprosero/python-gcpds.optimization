@@ -263,55 +263,70 @@ class PipeFlows(tf.keras.layers.Layer):
     sources, compressors and unsupplied gas are fixed. Output: pipe flows
     ``f = f0 + Z t`` with ``t`` minimising ``sum |f|^3 / (3k)``; on a tree there
     is no ``t`` and the flows follow from the balance alone.
+
+    Newton runs at most ``iterations`` steps and stops earlier once every sample's
+    largest loop residual (the Weymouth drop summed around each loop) is at most
+    ``tol`` times one plus its largest pipe drop; ``tol=0`` always runs every step.
     """
 
-    def __init__(self, pinv, loops, k, iterations=50, **kwargs):
+    def __init__(self, pinv, loops, k, iterations=50, tol=1e-10, **kwargs):
         super().__init__(**kwargs)
         self.pinv = np.asarray(pinv, dtype="float64")
         self.loops = np.asarray(loops, dtype="float64").reshape(self.pinv.shape[0], -1)
         self.k = np.asarray(k, dtype="float64")
         self.iterations = int(iterations)
+        self.tol = float(tol)
 
-    def call(self, rhs):
-        rhs = tf.cast(rhs, tf.float64)
-        f0 = tf.matmul(rhs, tf.constant(self.pinv), transpose_b=True)
-        if self.loops.shape[1] == 0:
-            return tf.cast(f0, self.compute_dtype)
+    def _grad_hess(self, f):
+        Z, k, L = tf.constant(self.loops), tf.constant(self.k), self.loops.shape[1]
+        g = tf.matmul(f * tf.abs(f) / k, Z)
+        h = tf.einsum("el,be,em->blm", Z, 2.0 * tf.abs(f) / k, Z) + 1e-9 * tf.eye(L, dtype=tf.float64)
+        return g, h
+
+    def solve(self, f0):
+        """Damped Newton on the loop flows ``t`` from ``f0`` (no gradient); returns ``(t, steps taken)``."""
         Z, k = tf.constant(self.loops), tf.constant(self.k)
         L = self.loops.shape[1]
-
-        def grad_hess(f):
-            g = tf.matmul(f * tf.abs(f) / k, Z)
-            h = tf.einsum("el,be,em->blm", Z, 2.0 * tf.abs(f) / k, Z) + 1e-9 * tf.eye(L, dtype=tf.float64)
-            return g, h
 
         def energy(f):
             return tf.reduce_sum(tf.abs(f) ** 3 / (3.0 * k), axis=-1)
 
         f0s = tf.stop_gradient(f0)
 
-        def body(i, t):
+        def body(i, t, _):
             f = f0s + tf.matmul(t, Z, transpose_b=True)
-            g, h = grad_hess(f)
+            g, h = self._grad_hess(f)
             step = -tf.linalg.solve(h, g[..., None])[..., 0]
             alpha = tf.ones_like(step[:, :1])
             for _ in range(20):  # backtracking keeps every step a descent step
                 worse = energy(f0s + tf.matmul(t + alpha * step, Z, transpose_b=True)) > energy(f)
                 alpha = tf.where(worse[:, None], 0.5 * alpha, alpha)
-            return i + 1, t + alpha * step
+            t = t + alpha * step
+            f = f0s + tf.matmul(t, Z, transpose_b=True)
+            drop = f * tf.abs(f) / k
+            limit = self.tol * (1.0 + tf.reduce_max(tf.abs(drop), axis=-1))
+            return i + 1, t, tf.reduce_any(tf.reduce_max(tf.abs(tf.matmul(drop, Z)), axis=-1) > limit)
 
-        _, t = tf.while_loop(lambda i, _: i < self.iterations, body,
-                             (tf.constant(0), tf.zeros_like(f0[:, :L])))
-        t = tf.stop_gradient(t)
+        steps, t, _ = tf.while_loop(lambda i, t, open_: (i < self.iterations) & open_, body,
+                                    (tf.constant(0), tf.zeros_like(f0[:, :L]), tf.constant(True)))
+        return tf.stop_gradient(t), steps
+
+    def call(self, rhs):
+        rhs = tf.cast(rhs, tf.float64)
+        f0 = tf.matmul(rhs, tf.constant(self.pinv), transpose_b=True)
+        if self.loops.shape[1] == 0:
+            return tf.cast(f0, self.compute_dtype)
+        Z = tf.constant(self.loops)
+        t, _ = self.solve(f0)
         f = f0 + tf.matmul(t, Z, transpose_b=True)
-        g, h = grad_hess(f)
+        g, h = self._grad_hess(f)
         t = t - tf.linalg.solve(tf.stop_gradient(h), g[..., None])[..., 0]  # implicit gradient
         return tf.cast(f0 + tf.matmul(t, Z, transpose_b=True), self.compute_dtype)
 
     def get_config(self):
         config = super().get_config()
         config.update({"pinv": self.pinv.tolist(), "loops": self.loops.tolist(),
-                       "k": self.k.tolist(), "iterations": self.iterations})
+                       "k": self.k.tolist(), "iterations": self.iterations, "tol": self.tol})
         return config
 
 
