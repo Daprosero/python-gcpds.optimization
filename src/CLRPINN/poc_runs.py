@@ -47,8 +47,13 @@ def held_out_split(net: str, tip: str, n: int = pr.N_SAMPLES):
 
 
 def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epochs: int = pr.EPOCHS,
-            n: int = pr.N_SAMPLES, test_samples: int = pr.IPOPT_SAMPLES, verbose: int = 2) -> dict:
-    """Train CL-RPINN on one network and scenario and write weights, record and predictions."""
+            n: int = pr.N_SAMPLES, test_samples: int = pr.IPOPT_SAMPLES, verbose: int = 2,
+            lr_epochs=pr.LR_EPOCHS) -> dict:
+    """Train CL-RPINN on one network and scenario and write weights, record and predictions.
+
+    ``lr_epochs`` are the epochs at which the learning rate is divided by ten (the v1 schedule by
+    default); a shorter run can compress the schedule to test its effect.
+    """
     out = Path(out) / tip
     out.mkdir(parents=True, exist_ok=True)
     X_train, X_test = held_out_split(net, tip, n=n)
@@ -59,7 +64,7 @@ def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epoc
     t0 = time.perf_counter()
     hist = model.fit(X_train, {"Cost": np.zeros((len(X_train), 1), "float32")}, epochs=epochs,
                      batch_size=pr.BATCH, validation_split=pr.VAL_SPLIT, verbose=verbose,
-                     callbacks=[real.LearningRateReducer(list(pr.LR_EPOCHS)), clock])
+                     callbacks=[real.LearningRateReducer(list(lr_epochs)), clock])
     train_seconds = time.perf_counter() - t0
     tag = f"{net}_seed{seed}"
     model.save_weights(str(out / f"model_{tag}.weights.h5"))
@@ -67,7 +72,8 @@ def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epoc
     pred = predict_float64(out.parent, net, tip, seed, X_test)
 
     rec = {
-        "net": net, "tip": tip, "seed": seed, "n": n, "epochs": epochs, "train_samples": len(X_train),
+        "net": net, "tip": tip, "seed": seed, "n": n, "epochs": epochs, "lr_epochs": list(lr_epochs),
+        "train_samples": len(X_train),
         "test_samples": len(X_test), "train_seconds": train_seconds, "epoch_seconds": clock.seconds,
         "loss": {k: [float(v) for v in vals] for k, vals in hist.history.items()},
         "balance_max": pred["balance_max"], "predict_median_seconds": pred["predict_median_seconds"],
@@ -171,8 +177,9 @@ def main(argv=None) -> None:
     ap.add_argument("--epochs", type=int, default=pr.EPOCHS)
     ap.add_argument("--samples", type=int, default=pr.N_SAMPLES)
     ap.add_argument("--test-samples", type=int, default=pr.IPOPT_SAMPLES)
+    ap.add_argument("--lr-epochs", type=int, nargs="+", default=list(pr.LR_EPOCHS))
     a = ap.parse_args(argv)
-    rec = run_poc(a.out, a.net, a.tip, a.seed, a.epochs, a.samples, a.test_samples)
+    rec = run_poc(a.out, a.net, a.tip, a.seed, a.epochs, a.samples, a.test_samples, lr_epochs=a.lr_epochs)
     print(json.dumps({k: rec[k] for k in ("net", "tip", "seed", "epochs", "train_seconds", "balance_max",
                                           "predict_median_seconds")}), flush=True)
 

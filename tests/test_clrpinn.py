@@ -337,3 +337,11 @@ def test_pressure_capacity_factor_carries_the_implicit_derivative():
     binds = theta.numpy()[:, 0] < 0.999
     assert binds.any() and np.abs(g[binds]).max() > 0
     np.testing.assert_allclose(g[binds], fd[binds], rtol=1e-3, atol=1e-8)
+
+
+def test_poc_run_applies_a_compressed_learning_rate_schedule(tmp_path):
+    import json
+    from CLRPINN import poc_runs
+    rec = poc_runs.run_poc(tmp_path, net="8", tip="S", epochs=4, n=400, test_samples=2, verbose=0, lr_epochs=(1, 2, 3))
+    assert rec["lr_epochs"] == [1, 2, 3]
+    assert json.loads((tmp_path / "S" / "record_8_seed0.json").read_text())["lr_epochs"] == [1, 2, 3]
