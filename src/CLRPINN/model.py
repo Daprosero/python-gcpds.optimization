@@ -166,30 +166,35 @@ class BalancedFlows(tf.keras.layers.Layer):
         radius = tf.fill(tf.shape(rhs)[:1], tf.constant(self.max_step, tf.float64))
         limit = self.tol * (1.0 + tf.reduce_max(tf.abs(b), axis=-1))
 
-        def body(k, lam, mu, radius, _):
-            grad, hess = pieces(r0, lam)
+        # The gradient, Hessian and objective at ``lam`` are carried from the step that set it.
+        def body(k, lam, mu, radius, grad, hess, g0, _):
             scale = tf.reduce_max(tf.linalg.diag_part(hess), axis=-1) + 1e-12
             step = -tf.linalg.solve(hess + (mu * scale)[:, None, None] * eye, grad[..., None])[..., 0]
             # Trust region in logit units: a saturated sigmoid makes the Hessian nearly singular.
             # It starts at max_step, doubles after an accepted step and halves after a rejected one.
             size = tf.reduce_max(tf.abs(step), axis=-1)
             step = step * tf.minimum(tf.constant(1.0, tf.float64), radius / tf.maximum(size, 1e-300))[:, None]
-            g0, g1 = objective(r0, lam), objective(r0, lam + step)
+            g1 = objective(r0, lam + step)
             # When G no longer changes at machine precision, accept a step that lowers the residual.
             flat = tf.abs(g1 - g0) <= 1e-12 * tf.maximum(tf.constant(1.0, tf.float64), tf.abs(g0))
-            grad1 = pieces(r0, lam + step)[0]
+            grad1, hess1 = pieces(r0, lam + step)
             closer = (tf.norm(grad1, axis=-1) < tf.norm(grad, axis=-1))
             better = (g1 < g0) | (flat & closer)
             lam = tf.where(better[:, None], lam + step, lam)
             mu = tf.where(better, tf.maximum(mu / 3.0, 1e-12), tf.minimum(mu * 4.0, 1e12))
             radius = tf.where(better, tf.minimum(2.0 * radius, 1e4), tf.maximum(0.5 * radius, 1e-8))
-            res = tf.reduce_max(tf.abs(tf.where(better[:, None], grad1, grad)), axis=-1)
-            return k + 1, lam, mu, radius, tf.reduce_any(res > limit)
+            grad = tf.where(better[:, None], grad1, grad)
+            hess = tf.where(better[:, None, None], hess1, hess)
+            g0 = tf.where(better, g1, g0)
+            res = tf.reduce_max(tf.abs(grad), axis=-1)
+            return k + 1, lam, mu, radius, grad, hess, g0, tf.reduce_any(res > limit)
 
-        def more(k, lam, mu, radius, open_):
+        def more(k, lam, mu, radius, grad, hess, g0, open_):
             return (k < self.iterations) & open_
 
-        steps, lam, _, _, _ = tf.while_loop(more, body, (tf.constant(0), lam, mu, radius, tf.constant(True)))
+        grad, hess = pieces(r0, lam)
+        start = (tf.constant(0), lam, mu, radius, grad, hess, objective(r0, lam), tf.constant(True))
+        steps, lam, *_ = tf.while_loop(more, body, start)
         return tf.stop_gradient(lam), steps
 
     def _finish(self, raw, z, lam):
@@ -297,10 +302,14 @@ class PipeFlows(tf.keras.layers.Layer):
             f = f0s + tf.matmul(t, Z, transpose_b=True)
             g, h = self._grad_hess(f)
             step = -tf.linalg.solve(h, g[..., None])[..., 0]
-            alpha = tf.ones_like(step[:, :1])
-            for _ in range(20):  # backtracking keeps every step a descent step
-                worse = energy(f0s + tf.matmul(t + alpha * step, Z, transpose_b=True)) > energy(f)
-                alpha = tf.where(worse[:, None], 0.5 * alpha, alpha)
+            # Backtracking keeps every step a descent step: the first of 1, 1/2, ..., 2^-19 that does
+            # not raise the energy, else 2^-20. All candidates are scored in one batched pass.
+            alphas = tf.constant(0.5 ** np.arange(20), tf.float64)
+            trial = t[:, None, :] + alphas[None, :, None] * step[:, None, :]
+            moved = tf.reshape(tf.matmul(tf.reshape(trial, [-1, L]), Z, transpose_b=True), [-1, 20, Z.shape[0]])
+            ok = energy(f0s[:, None, :] + moved) <= energy(f)[:, None]
+            first = tf.argmax(tf.cast(ok, tf.int32), axis=1)
+            alpha = tf.where(tf.reduce_any(ok, axis=1), tf.gather(alphas, first), tf.constant(0.5 ** 20, tf.float64))[:, None]
             t = t + alpha * step
             f = f0s + tf.matmul(t, Z, transpose_b=True)
             drop = f * tf.abs(f) / k
@@ -643,14 +652,15 @@ class CapacityScale(tf.keras.layers.Layer):
         tol = 1e-9 * float(self.hi2.max())
         return tf.reduce_all(self._margins(drop, s) >= -tol, axis=1)
 
-    def _frontier(self, drop, top, fits):
+    def _frontier(self, drop, top):
         """Largest feasible squared scale ``s`` in ``[0, top]`` for the samples that do not fit at ``top``.
 
         The smallest margin ``R(s)`` is concave in ``s`` (a minimum of linear pieces, and the
         eliminated rows are non-negative combinations), so a Newton step from an infeasible
         ``b`` never passes the frontier: it lands on it after a few pieces. A step that leaves
         the bracket ``(a, b)`` falls back to the midpoint, so the worst case is the bisection.
-        ``self.bisections`` caps the iterations.
+        ``self.bisections`` caps the iterations. Returns ``(s, fits)``, ``fits`` being
+        the samples feasible at ``top``.
         """
         tol = 1e-9 * float(self.hi2.max())
 
@@ -673,9 +683,10 @@ class CapacityScale(tf.keras.layers.Layer):
             return i + 1, a, b, r_b, g_b, done
 
         r0, g0 = margin(top)
+        fits = r0 >= -tol
         loop = (tf.constant(0), tf.where(fits, top, tf.zeros_like(top)), top, r0, g0, fits)
         _, a, *_ = tf.while_loop(lambda i, *v: (i < self.bisections) & ~tf.reduce_all(v[-1]), body, loop)
-        return tf.stop_gradient(a)
+        return tf.stop_gradient(a), fits
 
     def _implicit_scale(self, drop_g, s_star):
         """``s*`` in value, with the implicit derivative of the bisection frontier as gradient.
@@ -703,8 +714,7 @@ class CapacityScale(tf.keras.layers.Layer):
         drop_g = f * tf.abs(f) / tf.constant(self.k)
         drop = tf.stop_gradient(drop_g)
         top = tf.stop_gradient(theta_q) ** 2
-        fits = self._feasible(drop, top)
-        a = self._frontier(drop, top, fits)
+        a, fits = self._frontier(drop, top)
         # Pressure-bound factor: value of the search, gradient of the implicit frontier.
         theta = tf.where(fits, theta_q, tf.sqrt(self._implicit_scale(drop_g, a)))[:, None]
         served, unsupplied = x[:, :self.n_served], x[:, self.n_served:]

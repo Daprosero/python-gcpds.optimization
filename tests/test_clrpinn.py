@@ -128,11 +128,13 @@ def test_capacity_frontier_search_matches_the_bisection_on_cut_samples():
         m = 0.5 * (a + b)
         ok = layer._feasible(drop, m)
         a, b = tf.where(ok, m, a), tf.where(ok, b, m)
-    s = layer._frontier(drop, top, fits).numpy()
+    s, fits_search = layer._frontier(drop, top)
+    s = s.numpy()
+    np.testing.assert_array_equal(fits_search.numpy(), fits.numpy())
     assert layer._feasible(drop, tf.constant(s)).numpy().all()
     np.testing.assert_allclose(np.sqrt(s[cut]), np.sqrt(a.numpy()[cut]), rtol=0, atol=1e-8)
     layer.bisections = 5
-    np.testing.assert_allclose(layer._frontier(drop, top, fits).numpy()[cut], s[cut], rtol=0, atol=1e-12)
+    np.testing.assert_allclose(layer._frontier(drop, top)[0].numpy()[cut], s[cut], rtol=0, atol=1e-12)
 
 
 def _ipopt(net, scenario="M"):
