@@ -1,0 +1,126 @@
+{
+ "source": "CLRPINN.feasibility.check (tol 1e-4 per unit) on the held-out samples of the v1 campaign (RPINN/Data/v1-paper-run) and of ng_case48 (CLRPINN/Data/net48-run)",
+ "net8": {
+  "S": {
+   "v1": {
+    "solved": 0,
+    "balance_relative_median": 0.004099126147745592,
+    "balance_relative_max": 0.07627481235852324,
+    "weymouth_max_pu": 0.01720080218423706
+   },
+   "ipopt": {
+    "reported_converged": 175,
+    "pass_sign_root": 74,
+    "pass_squared": 82,
+    "converged_but_weymouth_violated_sign_root": 101
+   },
+   "ipopt_star": {
+    "reported_converged": 320,
+    "pass_sign_root": 320,
+    "pass_squared": 320,
+    "converged_but_weymouth_violated_sign_root": 0
+   }
+  },
+  "M": {
+   "v1": {
+    "solved": 0,
+    "balance_relative_median": 0.004695526556836866,
+    "balance_relative_max": 0.03710285408751091,
+    "weymouth_max_pu": 0.03130211291901731
+   },
+   "ipopt": {
+    "reported_converged": 207,
+    "pass_sign_root": 77,
+    "pass_squared": 84,
+    "converged_but_weymouth_violated_sign_root": 130
+   },
+   "ipopt_star": {
+    "reported_converged": 320,
+    "pass_sign_root": 320,
+    "pass_squared": 320,
+    "converged_but_weymouth_violated_sign_root": 0
+   }
+  },
+  "D": {
+   "v1": {
+    "solved": 0,
+    "balance_relative_median": 0.0013593322724202096,
+    "balance_relative_max": 0.20152213690197374,
+    "weymouth_max_pu": 0.03985258721286493
+   },
+   "ipopt": {
+    "reported_converged": 170,
+    "pass_sign_root": 119,
+    "pass_squared": 136,
+    "converged_but_weymouth_violated_sign_root": 51
+   },
+   "ipopt_star": {
+    "reported_converged": 319,
+    "pass_sign_root": 202,
+    "pass_squared": 319,
+    "converged_but_weymouth_violated_sign_root": 117
+   }
+  }
+ },
+ "net48": {
+  "S": {
+   "ipopt": {
+    "reported_converged": 0,
+    "pass_sign_root": 0,
+    "pass_squared": 0,
+    "status": [
+     "Time Limit Exceeded: 60"
+    ]
+   },
+   "ipopt_star": {
+    "reported_converged": 320,
+    "pass_sign_root": 320,
+    "pass_squared": 320
+   }
+  },
+  "M": {
+   "ipopt": {
+    "reported_converged": 0,
+    "pass_sign_root": 0,
+    "pass_squared": 0,
+    "status": [
+     "Time Limit Exceeded: 60"
+    ]
+   },
+   "ipopt_star": {
+    "reported_converged": 318,
+    "pass_sign_root": 127,
+    "pass_squared": 318
+   }
+  },
+  "D": {
+   "ipopt": {
+    "reported_converged": 0,
+    "pass_sign_root": 0,
+    "pass_squared": 0,
+    "status": [
+     "Time Limit Exceeded: 60"
+    ]
+   },
+   "ipopt_star": {
+    "reported_converged": 313,
+    "pass_sign_root": 47,
+    "pass_squared": 313
+   }
+  },
+  "fourier_motzkin": {
+   "zones": 8,
+   "rows_per_step": [
+    61,
+    36,
+    35,
+    30,
+    15,
+    12,
+    9,
+    6
+   ],
+   "feasibility_rows": 632
+  }
+ }
+}
