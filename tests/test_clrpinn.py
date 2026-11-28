@@ -311,3 +311,29 @@ def test_poc_run_on_ng_case48_uses_its_demand_bands(tmp_path):
     pred = np.load(tmp_path / "D" / "pred_48_seed0.npz")
     np.testing.assert_array_equal(pred["X"], net48.held_out_split("D", n=400)[1][:3])
     assert rec["balance_max"] < 1e-6 and pred["P"].dtype == np.float64
+
+
+def test_pressure_capacity_factor_carries_the_implicit_derivative():
+    """dtheta/df of the bisection frontier matches central finite differences on ng_case48."""
+    path, net48 = _net48()
+    tf.keras.backend.set_floatx("float64")
+    try:
+        m = v2.flow_model_v2(path, seed=0)
+        X = net48.scenario_demands("D", n=16).astype("float64")
+        sub = tf.keras.Model(m.inputs, [m.get_layer("decisions").output, m.get_layer("pipe_flows").output])
+        dec, f = (tf.constant(a) for a in sub(X))
+        layer = m.get_layer("capacity")
+        z = tf.constant(X)
+        v = tf.constant(np.random.default_rng(1).normal(size=f.shape))
+        with tf.GradientTape() as tape:
+            tape.watch(f)
+            theta = layer([dec, f, z])[2]
+        g = tf.reduce_sum(tape.gradient(theta, f) * v, axis=1).numpy()
+        h = 1e-4
+        up, dn = layer([dec, f + h * v, z])[2], layer([dec, f - h * v, z])[2]
+        fd = ((up - dn)[:, 0] / (2 * h)).numpy()
+    finally:
+        tf.keras.backend.set_floatx("float32")
+    binds = theta.numpy()[:, 0] < 0.999
+    assert binds.any() and np.abs(g[binds]).max() > 0
+    np.testing.assert_allclose(g[binds], fd[binds], rtol=1e-3, atol=1e-8)

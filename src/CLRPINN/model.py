@@ -558,9 +558,9 @@ class CapacityScale(tf.keras.layers.Layer):
     ``theta^2``, so balance and Weymouth stay exact; ``theta = 0`` (nothing
     served) is always feasible. ``theta`` is the largest value at most 1 with
     every pipe inside its limits and every zone level interval non-empty.
-    The pipe part is a closed-form minimum; the pressure part, found by
-    bisection on ``theta^2`` (feasibility is monotone in it), carries no
-    gradient. Outputs ``(decisions, pipes, theta)`` after scaling; the gas not
+    The pipe part is a closed-form minimum; the pressure part is found by
+    bisection on ``theta^2`` (feasibility is monotone in it) and carries the
+    implicit derivative of its frontier (``_implicit_scale``). Outputs ``(decisions, pipes, theta)`` after scaling; the gas not
     served is added to the unsupplied arcs.
     """
 
@@ -581,25 +581,52 @@ class CapacityScale(tf.keras.layers.Layer):
         # General zone graphs (see ``zone_systems``): rows with no zone left; ``None`` keeps the tree test.
         self.feasibility = None if feasibility is None else np.asarray(feasibility, dtype="float64")
 
-    def _feasible(self, drop, s):
+    def _margins(self, drop, s):
+        """Pressure-feasibility margins at squared scale ``s``: all >= 0 exactly when a level choice exists.
+
+        General zone graphs: each zone's own window ``U_g - L_g`` and every eliminated row
+        ``W0 beta``; tree zone graphs: ``hi_z - lo_z`` of every zone interval. Differentiable in
+        ``drop`` and ``s`` for the active selections.
+        """
         d = s[:, None] * tf.matmul(drop, tf.constant(self.offset), transpose_b=True)
-        tol = 1e-9 * float(self.hi2.max())
         if self.feasibility is not None:
             beta = _zone_rhs(d, self.zone, self.feeds, self.lo2, self.hi2)
-            # every zone keeps a non-empty own window, and every eliminated row holds
             G = int(self.zone.max()) + 1
-            own = beta[:, :G] + beta[:, G:2 * G] >= -tol
-            rest = tf.matmul(beta, tf.constant(self.feasibility), transpose_b=True) >= -tol
-            return tf.logical_and(tf.reduce_all(own, axis=1), tf.reduce_all(rest, axis=1))
+            own = beta[:, :G] + beta[:, G:2 * G]
+            rest = tf.matmul(beta, tf.constant(self.feasibility), transpose_b=True)
+            return tf.concat([own, rest], axis=1)
         lo, hi = _zone_intervals(d, self.zone, self.feeds, self.order, self.lo2, self.hi2)
-        return tf.reduce_all(tf.stack([lo[z] <= hi[z] + tol for z in lo], axis=1), axis=1)
+        return tf.stack([hi[z] - lo[z] for z in sorted(lo)], axis=1)
+
+    def _feasible(self, drop, s):
+        tol = 1e-9 * float(self.hi2.max())
+        return tf.reduce_all(self._margins(drop, s) >= -tol, axis=1)
+
+    def _implicit_scale(self, drop_g, s_star):
+        """``s*`` in value, with the implicit derivative of the bisection frontier as gradient.
+
+        At ``s*`` the active margin ``R`` (the smallest) is zero; ``ds*/dx = -(dR/dx) / (dR/ds)``.
+        It is applied as ``s* + (s_hat - stop_gradient(s_hat))`` with
+        ``s_hat = s* - R(s*, x) / stop_gradient(dR/ds)``, so the value is exactly ``s*``.
+        """
+        s0 = tf.stop_gradient(s_star)
+        with tf.GradientTape() as tape:
+            tape.watch(s0)
+            margins = self._margins(drop_g, s0)
+            active = tf.stop_gradient(tf.argmin(margins, axis=1))
+            r = tf.gather(margins, active, axis=1, batch_dims=1)
+        slope = tf.stop_gradient(tape.gradient(r, s0))
+        ok = tf.abs(slope) > 1e-12 * float(self.hi2.max())
+        s_hat = s0 - tf.where(ok, r / tf.where(ok, slope, tf.ones_like(slope)), tf.zeros_like(r))
+        return s0 + (s_hat - tf.stop_gradient(s_hat))
 
     def call(self, inputs):
         x, f, z = (tf.cast(t, tf.float64) for t in inputs)
         lim = tf.where(f >= 0, tf.constant(self.f_max), tf.constant(self.f_min))
         ratio = lim / tf.maximum(tf.abs(f), 1e-12)
         theta_q = tf.minimum(tf.constant(1.0, tf.float64), tf.reduce_min(tf.concat([ratio, tf.ones_like(ratio[:, :1])], 1), axis=1))
-        drop = tf.stop_gradient(f * tf.abs(f) / tf.constant(self.k))
+        drop_g = f * tf.abs(f) / tf.constant(self.k)
+        drop = tf.stop_gradient(drop_g)
         top = tf.stop_gradient(theta_q) ** 2
         fits = self._feasible(drop, top)
         a, b = tf.zeros_like(top), top
@@ -607,7 +634,8 @@ class CapacityScale(tf.keras.layers.Layer):
             m = 0.5 * (a + b)
             ok = self._feasible(drop, m)
             a, b = tf.where(ok, m, a), tf.where(ok, b, m)
-        theta = tf.where(fits, theta_q, tf.stop_gradient(tf.sqrt(a)))[:, None]
+        # Pressure-bound factor: value of the bisection, gradient of the implicit frontier.
+        theta = tf.where(fits, theta_q, tf.sqrt(self._implicit_scale(drop_g, a)))[:, None]
         served, unsupplied = x[:, :self.n_served], x[:, self.n_served:]
         unsupplied = z - theta * (z - unsupplied)
         return (tf.cast(tf.concat([theta * served, unsupplied], 1), self.compute_dtype),
