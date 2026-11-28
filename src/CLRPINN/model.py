@@ -105,15 +105,9 @@ class BalancedFlows(tf.keras.layers.Layer):
     The Newton loop runs at most ``iterations`` steps and stops earlier once every
     sample's largest group residual is at most ``tol`` times one plus its largest
     group demand; ``tol=0`` always runs every step.
-
-    ``slack_weight`` (positive) scales the shift that reaches the arcs whose upper bound
-    is the demand (the unsupplied gas): their flow is ``span * sigmoid(raw + slack_weight * nu A)``.
-    The balance stays exact for any value. Above 1, the same shift that lowers the supplied
-    arcs of a zone pushes its unsupplied gas further toward zero; ``1`` is the original closure.
     """
 
-    def __init__(self, incidence, lo, hi, iterations=100, groups=None, max_step=5.0, tol=1e-12,
-                 slack_weight=1.0, **kwargs):
+    def __init__(self, incidence, lo, hi, iterations=100, groups=None, max_step=5.0, tol=1e-12, **kwargs):
         super().__init__(**kwargs)
         self.incidence = np.asarray(incidence, dtype="float64")
         self.lo = np.asarray(lo, dtype="float64")
@@ -124,10 +118,6 @@ class BalancedFlows(tf.keras.layers.Layer):
         self.max_step = float(max_step)
         self.tol = float(tol)
         self.n_static = int(np.sum(~np.isnan(self.hi)))
-        self.slack_weight = float(slack_weight)
-        if not self.slack_weight > 0.0:
-            raise ValueError(f"slack_weight must be positive, got {slack_weight!r}")
-        self.arc_weight = np.where(np.isnan(self.hi), self.slack_weight, 1.0)
 
     def _bounds(self, z):
         batch = tf.shape(z)[0]
@@ -159,16 +149,14 @@ class BalancedFlows(tf.keras.layers.Layer):
         k = self.groups.shape[0]
         eye = tf.eye(k, dtype=tf.float64)
 
-        w = tf.constant(self.arc_weight)
-
         def pieces(r, lam):
-            s = tf.sigmoid(r + w * tf.matmul(lam, Ar))
+            s = tf.sigmoid(r + tf.matmul(lam, Ar))
             grad = tf.matmul(span * s, Ar, transpose_b=True) - rhs
-            hess = tf.einsum("ne,be,me->bnm", Ar, w * span * s * (1.0 - s), Ar)
+            hess = tf.einsum("ne,be,me->bnm", Ar, span * s * (1.0 - s), Ar)
             return grad, hess
 
         def objective(r, lam):
-            return (tf.reduce_sum(span * tf.math.softplus(r + w * tf.matmul(lam, Ar)) / w, axis=-1)
+            return (tf.reduce_sum(span * tf.math.softplus(r + tf.matmul(lam, Ar)), axis=-1)
                     - tf.reduce_sum(rhs * lam, axis=-1))
 
         r0 = tf.stop_gradient(raw)
@@ -212,12 +200,11 @@ class BalancedFlows(tf.keras.layers.Layer):
         """
         Ar, lo_d, span_d, rhs_d, _ = self._system(z)
         eye = tf.eye(self.groups.shape[0], dtype=tf.float64)
-        w = tf.constant(self.arc_weight)
-        s = tf.sigmoid(raw + w * tf.matmul(lam, Ar))
+        s = tf.sigmoid(raw + tf.matmul(lam, Ar))
         grad = tf.matmul(span_d * s, Ar, transpose_b=True) - rhs_d
-        hess = tf.stop_gradient(tf.einsum("ne,be,me->bnm", Ar, w * span_d * s * (1.0 - s), Ar)) + 1e-9 * eye
+        hess = tf.stop_gradient(tf.einsum("ne,be,me->bnm", Ar, span_d * s * (1.0 - s), Ar)) + 1e-9 * eye
         lam = lam - tf.linalg.solve(hess, grad[..., None])[..., 0]
-        flows = lo_d + span_d * tf.sigmoid(raw + w * tf.matmul(lam, Ar))
+        flows = lo_d + span_d * tf.sigmoid(raw + tf.matmul(lam, Ar))
         return tf.cast(flows, self.compute_dtype)
 
     def get_config(self):
@@ -225,7 +212,7 @@ class BalancedFlows(tf.keras.layers.Layer):
         config.update({"incidence": self.incidence.tolist(), "lo": self.lo.tolist(),
                        "hi": [None if np.isnan(v) else v for v in self.hi],
                        "iterations": self.iterations, "groups": self.groups.tolist(),
-                       "max_step": self.max_step, "tol": self.tol, "slack_weight": self.slack_weight})
+                       "max_step": self.max_step, "tol": self.tol})
         return config
 
 
@@ -738,8 +725,7 @@ def mean_prediction(y_true, y_pred):
     return tf.reduce_mean(y_pred)
 
 
-def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",), iterations=200,
-                  slack_weight=1.0):
+def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",), iterations=200):
     """Build and compile the v2 gas model.
 
     The input holds the demand of each class in ``classes`` as consecutive
@@ -751,7 +737,7 @@ def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",
     * ``Cost``: ``c^T F / (max(c) * sum z)``, the only loss.
 
     ``fd`` is accepted for signature parity with v1 and unused. ``fit`` needs a
-    target for ``Cost`` only (zeros work). ``slack_weight`` goes to ``BalancedFlows``.
+    target for ``Cost`` only (zeros work).
     """
     unknown = [k for k in classes if k not in DEMAND_CLASSES]
     if not classes or unknown or len(set(classes)) != len(classes):
@@ -780,7 +766,7 @@ def flow_model_v2(path, fd=None, a=1e-4, b=1e-4, c=1e-4, seed=1, classes=("Res",
     groups = np.zeros((int(zones["zone"].max()) + 1, N))
     groups[zones["zone"], np.arange(N)] = 1.0
     decisions = BalancedFlows(A[:, dec], lo[dec], hi[dec], iterations=iterations, groups=groups,
-                              slack_weight=slack_weight, name="decisions")([raw, In])
+                              name="decisions")([raw, In])
     # Solver 2: the pipes deliver what each node still needs, rotated around each loop by Weymouth.
     rhs = PipeDemand(A[1:, dec], classes, N, name="pipe_demand")([decisions, In])
     f_pipes = PipeFlows(pipes["pinv"], pipes["loops"], pipes["k"], name="pipe_flows")(rhs)
