@@ -24,7 +24,12 @@ for r in plan:
     s = np.load(ref); ok = s["status"] == "ok"
     cost = clr.cost_vector(clr.read_network(path)).astype(float); k = d["F"].shape[1]
     gap = (d["F"][ok] @ cost[:k] - s["F"][ok][:, :k] @ cost[:k]) / np.abs(s["F"][ok][:, :k] @ cost[:k])
-    L = json.load(open(out / f"record_{net}_seed0.json"))["loss"]["val_Cost_loss"]
+    rec = json.load(open(out / f"record_{net}_seed0.json")); L = rec["loss"]["val_Cost_loss"]
+    first_drop = (rec.get("lr_epochs") or [len(L)])[0]
+    spread = lambda a: round(float(np.max(a) - np.min(a)), 5) if len(a) else None
+    extra = {"val_cost_min": round(float(np.min(L)), 5), "val_cost_min_epoch": int(np.argmin(L)) + 1,
+             "val_spread_before_first_drop_last10": spread(L[max(0, first_drop - 10):first_drop]),
+             "val_spread_last10": spread(L[-10:])}
     print(json.dumps({"run": r["slug"], "solved": int(c["solved"].sum()), "theta_median": round(float(np.median(theta)), 3),
                       "theta_binds_share": round(float((theta < 0.999).mean()), 3), "gap_median_pct": round(100 * float(np.median(gap)), 2),
-                      "gap_p90_pct": round(100 * float(np.percentile(gap, 90)), 2), "val_cost_first_last": [round(L[0], 5), round(L[-1], 5)]}), flush=True)
+                      "gap_p90_pct": round(100 * float(np.percentile(gap, 90)), 2), "val_cost_first_last": [round(L[0], 5), round(L[-1], 5)], **extra}), flush=True)

@@ -101,9 +101,13 @@ class BalancedFlows(tf.keras.layers.Layer):
     balances -- one row per zone -- and gives one ``nu`` per group; without it
     every node has its own ``nu``. The solve runs in float64; the output takes the
     layer's compute dtype (float32 by default, float64 under ``set_floatx("float64")``).
+
+    The Newton loop runs at most ``iterations`` steps and stops earlier once every
+    sample's largest group residual is at most ``tol`` times one plus its largest
+    group demand; ``tol=0`` always runs every step.
     """
 
-    def __init__(self, incidence, lo, hi, iterations=100, groups=None, max_step=5.0, **kwargs):
+    def __init__(self, incidence, lo, hi, iterations=100, groups=None, max_step=5.0, tol=1e-12, **kwargs):
         super().__init__(**kwargs)
         self.incidence = np.asarray(incidence, dtype="float64")
         self.lo = np.asarray(lo, dtype="float64")
@@ -112,6 +116,7 @@ class BalancedFlows(tf.keras.layers.Layer):
         n = self.incidence.shape[0] - 1
         self.groups = np.eye(n) if groups is None else np.asarray(groups, dtype="float64")
         self.max_step = float(max_step)
+        self.tol = float(tol)
         self.n_static = int(np.sum(~np.isnan(self.hi)))
 
     def _bounds(self, z):
@@ -124,14 +129,24 @@ class BalancedFlows(tf.keras.layers.Layer):
     def call(self, inputs):
         raw = tf.cast(inputs[0], tf.float64)
         z = tf.cast(inputs[1], tf.float64)
+        lam, _ = self.solve(raw, z)
+        return self._finish(raw, z, lam)
+
+    def _system(self, z):
+        """Group incidence ``Ar``, bound offset ``lo``, span and right-hand side for demand ``z``."""
         M = tf.constant(self.groups)
         Ar = tf.matmul(M, tf.constant(self.incidence[1:]))  # lambda_V = 0; one row per group
         N = self.incidence.shape[0] - 1
-        k = self.groups.shape[0]
         nodes = tf.add_n(tf.split(z, z.shape[-1] // N, axis=-1))
         b = tf.matmul(nodes, M, transpose_b=True)          # demand of each group
         lo, span = self._bounds(z)
         rhs = b - tf.matmul(lo, Ar, transpose_b=True)
+        return Ar, lo, span, rhs, b
+
+    def solve(self, raw, z):
+        """Damped Newton on the group shifts ``nu`` (no gradient); returns ``(nu, steps taken)``."""
+        Ar, lo, span, rhs, b = self._system(z)
+        k = self.groups.shape[0]
         eye = tf.eye(k, dtype=tf.float64)
 
         def pieces(r, lam):
@@ -145,12 +160,13 @@ class BalancedFlows(tf.keras.layers.Layer):
                     - tf.reduce_sum(rhs * lam, axis=-1))
 
         r0 = tf.stop_gradient(raw)
-        lo, span, rhs = (tf.stop_gradient(t) for t in (lo, span, rhs))
+        lo, span, rhs, b = (tf.stop_gradient(t) for t in (lo, span, rhs, b))
         lam = tf.zeros_like(rhs)
         mu = tf.fill(tf.shape(rhs)[:1], tf.constant(1e-3, tf.float64))
         radius = tf.fill(tf.shape(rhs)[:1], tf.constant(self.max_step, tf.float64))
+        limit = self.tol * (1.0 + tf.reduce_max(tf.abs(b), axis=-1))
 
-        def body(k, lam, mu, radius):
+        def body(k, lam, mu, radius, _):
             grad, hess = pieces(r0, lam)
             scale = tf.reduce_max(tf.linalg.diag_part(hess), axis=-1) + 1e-12
             step = -tf.linalg.solve(hess + (mu * scale)[:, None, None] * eye, grad[..., None])[..., 0]
@@ -161,20 +177,29 @@ class BalancedFlows(tf.keras.layers.Layer):
             g0, g1 = objective(r0, lam), objective(r0, lam + step)
             # When G no longer changes at machine precision, accept a step that lowers the residual.
             flat = tf.abs(g1 - g0) <= 1e-12 * tf.maximum(tf.constant(1.0, tf.float64), tf.abs(g0))
-            closer = (tf.norm(pieces(r0, lam + step)[0], axis=-1) < tf.norm(grad, axis=-1))
+            grad1 = pieces(r0, lam + step)[0]
+            closer = (tf.norm(grad1, axis=-1) < tf.norm(grad, axis=-1))
             better = (g1 < g0) | (flat & closer)
             lam = tf.where(better[:, None], lam + step, lam)
             mu = tf.where(better, tf.maximum(mu / 3.0, 1e-12), tf.minimum(mu * 4.0, 1e12))
             radius = tf.where(better, tf.minimum(2.0 * radius, 1e4), tf.maximum(0.5 * radius, 1e-8))
-            return k + 1, lam, mu, radius
+            res = tf.reduce_max(tf.abs(tf.where(better[:, None], grad1, grad)), axis=-1)
+            return k + 1, lam, mu, radius, tf.reduce_any(res > limit)
 
-        _, lam, _, _ = tf.while_loop(lambda k, *_: k < self.iterations, body,
-                                     (tf.constant(0), lam, mu, radius))
-        lam = tf.stop_gradient(lam)
-        # One differentiable Newton step: at the solution grad ~ 0, so it leaves
-        # the value unchanged and gives d(lambda)/d(raw, z) by the implicit function theorem.
-        lo_d, span_d = self._bounds(z)
-        rhs_d = b - tf.matmul(lo_d, Ar, transpose_b=True)
+        def more(k, lam, mu, radius, open_):
+            return (k < self.iterations) & open_
+
+        steps, lam, _, _, _ = tf.while_loop(more, body, (tf.constant(0), lam, mu, radius, tf.constant(True)))
+        return tf.stop_gradient(lam), steps
+
+    def _finish(self, raw, z, lam):
+        """One differentiable Newton step from the solved ``nu``, then the flows.
+
+        At the solution grad ~ 0, so the step leaves the value unchanged and gives
+        d(nu)/d(raw, z) by the implicit function theorem.
+        """
+        Ar, lo_d, span_d, rhs_d, _ = self._system(z)
+        eye = tf.eye(self.groups.shape[0], dtype=tf.float64)
         s = tf.sigmoid(raw + tf.matmul(lam, Ar))
         grad = tf.matmul(span_d * s, Ar, transpose_b=True) - rhs_d
         hess = tf.stop_gradient(tf.einsum("ne,be,me->bnm", Ar, span_d * s * (1.0 - s), Ar)) + 1e-9 * eye
@@ -187,7 +212,7 @@ class BalancedFlows(tf.keras.layers.Layer):
         config.update({"incidence": self.incidence.tolist(), "lo": self.lo.tolist(),
                        "hi": [None if np.isnan(v) else v for v in self.hi],
                        "iterations": self.iterations, "groups": self.groups.tolist(),
-                       "max_step": self.max_step})
+                       "max_step": self.max_step, "tol": self.tol})
         return config
 
 

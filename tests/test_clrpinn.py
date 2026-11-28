@@ -75,6 +75,22 @@ def test_gradient_reaches_the_raw_outputs():
     assert np.isfinite(g).all() and np.abs(g).max() > 0.0
 
 
+@pytest.mark.parametrize("net", ["8", "18"])
+def test_balance_solver_stops_once_the_balance_closes(net):
+    path, z = _real_demand(net)
+    sh = v2.read_network(path)
+    A, lo, hi = v2.augmented_network(sh, ("Res",))
+    raw = tf.constant(np.random.default_rng(3).normal(0, 2, size=(len(z), A.shape[1])), tf.float64)
+    z = tf.constant(z, tf.float64)
+    early = v2.BalancedFlows(A, lo, hi, iterations=200)
+    full = v2.BalancedFlows(A, lo, hi, iterations=200, tol=0.0)
+    _, used = early.solve(raw, z)
+    _, used_full = full.solve(raw, z)
+    assert int(used_full) == 200
+    assert int(used) < 200
+    np.testing.assert_allclose(early([raw, z]).numpy(), full([raw, z]).numpy(), rtol=0, atol=1e-9)
+
+
 def _ipopt(net, scenario="M"):
     path, k = NETS[net]
     load = lambda name: np.asarray(sio.loadmat(v2.DATA_DIR / scenario / "MAPE" / name)["inputs"][0][k], float)
