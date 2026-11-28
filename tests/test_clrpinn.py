@@ -303,3 +303,11 @@ def test_ng_case48_gradient_reaches_the_level_outputs_and_trains():
     assert g is not None and float(tf.reduce_max(tf.abs(g))) > 0
     h = m.fit(X, {"Cost": np.zeros((len(X), 1), "float32")}, epochs=2, batch_size=32, verbose=0)
     assert np.isfinite(h.history["loss"]).all()
+
+
+def test_poc_run_on_ng_case48_uses_its_demand_bands(tmp_path):
+    from CLRPINN import net48, poc_runs
+    rec = poc_runs.run_poc(tmp_path, net="48", tip="D", epochs=1, n=400, test_samples=3, verbose=0)
+    pred = np.load(tmp_path / "D" / "pred_48_seed0.npz")
+    np.testing.assert_array_equal(pred["X"], net48.held_out_split("D", n=400)[1][:3])
+    assert rec["balance_max"] < 1e-6 and pred["P"].dtype == np.float64

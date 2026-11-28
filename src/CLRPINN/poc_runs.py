@@ -38,12 +38,20 @@ def net_path(net: str) -> Path:
     return clr.DATA_DIR / "Redes" / name
 
 
+def held_out_split(net: str, tip: str, n: int = pr.N_SAMPLES):
+    """The v1 campaign samples for the v1 networks; the demand bands of ``CLRPINN.net48`` for ``"48"``."""
+    if net == "48":
+        from CLRPINN import net48
+        return net48.held_out_split(tip, n=n)
+    return pr.held_out_split(net, tip, n=n)
+
+
 def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epochs: int = pr.EPOCHS,
             n: int = pr.N_SAMPLES, test_samples: int = pr.IPOPT_SAMPLES, verbose: int = 2) -> dict:
     """Train CL-RPINN on one network and scenario and write weights, record and predictions."""
     out = Path(out) / tip
     out.mkdir(parents=True, exist_ok=True)
-    X_train, X_test = pr.held_out_split(net, tip, n=n)
+    X_train, X_test = held_out_split(net, tip, n=n)
     X_test = X_test[:test_samples]
     path = str(net_path(net))
     model = clr.flow_model_v2(path, seed=pr._seed(seed, "clrpinn", net, tip))
@@ -80,7 +88,7 @@ def predict_float64(out: str | Path, net: str, tip: str, seed: int, X_test=None)
     """
     out = Path(out) / tip
     if X_test is None:
-        X_test = pr.held_out_split(net, tip)[1][:pr.IPOPT_SAMPLES]
+        X_test = held_out_split(net, tip)[1][:pr.IPOPT_SAMPLES]
     X_test = np.asarray(X_test, "float64")
     path = str(net_path(net))
     tag = f"{net}_seed{seed}"
@@ -157,7 +165,7 @@ def compare(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, tol:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="python -m CLRPINN.poc_runs", description=__doc__.split("\n")[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--net", default="8", choices=pr.NETS)
+    ap.add_argument("--net", default="8", choices=pr.NETS + ("48",))
     ap.add_argument("--tip", default="S", choices=pr.TIPS)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--epochs", type=int, default=pr.EPOCHS)
