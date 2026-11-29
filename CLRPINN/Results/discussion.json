@@ -1,0 +1,236 @@
+{
+ "schema": 1,
+ "stage": "full",
+ "protocol": "experiments/experiments-cl-rpinn-experiments-on-the-mpng-8-node-and-48-node-gas-netw-v03.md",
+ "generated_at": "2026-11-29T20:14:02Z",
+ "summary": "Thirty full runs (CL-RPINN, ng_case8 and ng_case48, scenarios S, M and D, 5 seeds, 600 epochs) were checked with the shared feasibility check against RPINN v1, IPOPT and IPOPT*. CL-RPINN solves every held-out sample with every seed in every cell, with node-balance residuals near 1e-14 and every other family below 1e-4, while v1 violates node balance and Weymouth on every ng_case8 sample and IPOPT never returns a solution on ng_case48 within 60 s. Trained on cost alone, CL-RPINN matches the best feasible reference cost on ng_case8 (median gap 0.0%) and stays within 1% on ng_case48 S and D; on ng_case48 M the median gap is 8.8% because CL-RPINN leaves slightly more demand unsupplied, whose unit cost is about a hundred times that of supplied gas, which is the open point for future work. One prediction takes about 2 to 4 ms against 0.18 to 3.3 s for IPOPT* on the same machine. H1 to H3 are supported and H4 partially supported.",
+ "discussion_type": [
+  "comparative",
+  "failure-analysis",
+  "cost"
+ ],
+ "metrics": [
+  {
+   "name": "solved share under the shared check",
+   "role": "primary",
+   "why": "whether a method returns a dispatch that satisfies every constraint family, the feasibility claim of E0 and E1",
+   "source": "Results/full/tables.json"
+  },
+  {
+   "name": "per-sample maximum violation per constraint family",
+   "role": "primary",
+   "why": "where each method fails and by how much, in both Weymouth forms (E2)",
+   "source": "Results/full/tables.json"
+  },
+  {
+   "name": "absolute relative cost gap to the best feasible reference",
+   "role": "primary",
+   "why": "the optimality claim of cost-only training (E3)",
+   "source": "Results/full/tables.json"
+  },
+  {
+   "name": "time per sample",
+   "role": "secondary",
+   "why": "the speed claim of E3, one sample per call and in batches, on one machine",
+   "source": "Results/full/tables.json"
+  },
+  {
+   "name": "capacity-scale binding share",
+   "role": "secondary",
+   "why": "how often the gradient-free factor of Ec. 9 acts, which biases the cost signal",
+   "source": "Results/full/tables.json"
+  }
+ ],
+ "hypotheses": [
+  {
+   "id": "H1",
+   "experiment": "E0",
+   "statement": "on ng_case8, v1 leaves node-balance and Weymouth residuals above the feasibility tolerance on a share of the held-out samples in every scenario, and IPOPT reports as converged samples that violate the Weymouth equation, which IPOPT* does not.",
+   "metric": "solved share under the shared check (primary); maximum node-balance and Weymouth residuals; IPOPT converged samples failing the Weymouth check",
+   "test": "exact McNemar, Holm over 6, alpha 0.05",
+   "criterion": "the v1 solved share on ng_case8 is below the IPOPT* solved share in every scenario, and the IPOPT solved share is below the IPOPT* solved share in at least one scenario, both by the exact McNemar test with Holm correction over the six comparisons at alpha 0.05.",
+   "observed": "ng_case8 S/M/D solved share: v1 0.0/0.0/0.0; IPOPT 0.2313/0.2406/0.3719; IPOPT* 1.0/1.0/0.6312. IPOPT reports converged and fails the Weymouth check on 101 of 175/130 of 207/51 of 170 samples. v1 median node-balance residual 2.32e-03/3.60e-03/2.20e-03 per unit. Holm-adjusted p: v1 vs IPOPT* 5.62e-96/5.62e-96/6.22e-61; IPOPT vs IPOPT* 7.07e-74/4.24e-73/2.00e-11.",
+   "evidence": [
+    "significance:E0 v1 vs IPOPT* solved S",
+    "significance:E0 IPOPT vs IPOPT* solved S",
+    "significance:E0 v1 vs IPOPT* solved M",
+    "significance:E0 IPOPT vs IPOPT* solved M",
+    "significance:E0 v1 vs IPOPT* solved D",
+    "significance:E0 IPOPT vs IPOPT* solved D",
+    "Results/full/tables.json",
+    "Results/qualitative/E0-ipopt-reversed-flow.png"
+   ],
+   "verdict": "supported",
+   "rationale": "Criterion: \"the v1 solved share on ng_case8 is below the IPOPT* solved share in every scenario, and the IPOPT solved share is below the IPOPT* solved share in at least one scenario, both by the exact McNemar test with Holm correction over the six comparisons at alpha 0.05.\" v1 solves 0 samples against 320/320/202 for IPOPT* (all three adjusted p below 1e-60), and IPOPT solves fewer than IPOPT* in all three scenarios (adjusted p at most 2.0e-11); both parts hold. On ng_case8 D, 37 samples are solved by IPOPT and not by IPOPT*, a failure of the signed square-root Weymouth form that E1 reports."
+  },
+  {
+   "id": "H2",
+   "experiment": "E1",
+   "statement": "CL-RPINN solves every held-out sample under the shared check on both networks and all scenarios, while IPOPT leaves a share unsolved within its 60 s cap and IPOPT* solves no larger share than CL-RPINN.",
+   "metric": "solved share under the shared check (primary); IPOPT and IPOPT* status counts; capacity-scale binding share",
+   "test": "exact McNemar, Holm over 12, alpha 0.05",
+   "criterion": "CL-RPINN solves 100% of the held-out samples on both networks and all scenarios, and its solved share is not lower than the IPOPT or the IPOPT* solved share in any of the twelve network-scenario-baseline comparisons by the exact McNemar test with Holm correction over the twelve at alpha 0.05.",
+   "observed": "CL-RPINN solves 320/320 with all 5 seeds in all six cells. IPOPT solved share ng_case8 S/M/D 0.2313/0.2406/0.3719, ng_case48 0 in every scenario (320/320 hit the 60 s limit). IPOPT* solved share 1.0/1.0/0.6312/1.0/0.3969/0.1469 (ng_case8 S/M/D, ng_case48 S/M/D), and 1.0/1.0/0.9969/1.0/0.9938/0.9781 when the Weymouth check uses the squared form. Capacity-scale binding share 0.0/0.0/0.0/0.0156/0.2506/0.1688. CL-RPINN never solves fewer samples than a baseline: discordant pairs are all in its favour, significant against IPOPT in all six cells and against IPOPT* on ng_case8 D, ng_case48 M and D (adjusted p at most 2.4e-35); the three cells where IPOPT* also solves every sample are ties (p = 1).",
+   "evidence": [
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case8 S",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case8 S",
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case8 M",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case8 M",
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case8 D",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case8 D",
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case48 S",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case48 S",
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case48 M",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case48 M",
+    "significance:E1 CL-RPINN vs IPOPT solved ng_case48 D",
+    "significance:E1 CL-RPINN vs IPOPT* solved ng_case48 D",
+    "Results/figures/E1-convergence.png",
+    "Results/full/tables.json",
+    "Results/qualitative/E1-unsolved-demand.png"
+   ],
+   "verdict": "supported",
+   "rationale": "Criterion: \"CL-RPINN solves 100% of the held-out samples on both networks and all scenarios, and its solved share is not lower than the IPOPT or the IPOPT* solved share in any of the twelve network-scenario-baseline comparisons by the exact McNemar test with Holm correction over the twelve at alpha 0.05.\" CL-RPINN reaches 100% in every cell, and in none of the twelve comparisons is its solved share lower than the baseline's. The advantage over IPOPT* on ng_case48 M and D rests on the signed square-root Weymouth form; under the squared form IPOPT* solves 99.4% and 97.8%, so the claim of feasibility for CL-RPINN holds in both forms while the size of the gap to IPOPT* depends on the form."
+  },
+  {
+   "id": "H3",
+   "experiment": "E2",
+   "statement": "on every held-out sample of both networks, every CL-RPINN residual stays at or below the H1 bound, a relative residual of 1e-5, for node balance, and below the feasibility tolerance for every other constraint family, while v1 on ng_case8 does not.",
+   "metric": "per-sample maximum violation per constraint family (primary); share of samples above tolerance",
+   "test": "one-sided Wilcoxon signed-rank on per-sample log10 violation, CL-RPINN vs v1 on ng_case8, Holm over 2, alpha 0.05; rank-biserial r",
+   "criterion": "for CL-RPINN the maximum over all samples, seeds and scenarios of the relative node-balance residual is at most 1e-5 and every other family is at most 1e-4 on both networks, and on ng_case8 the CL-RPINN per-sample log violation is lower than v1's for node balance and Weymouth by the Wilcoxon signed-rank test with Holm correction at alpha 0.05.",
+   "observed": "CL-RPINN maximum over all samples, seeds and scenarios: relative node balance 6.46e-15 (ng_case8) and 4.51e-15 (ng_case48); Weymouth 3.54e-08 and 2.67e-10; flow bounds, pressure and ratio at most 4.5e-16. v1 on ng_case8 exceeds the tolerance on every sample for node balance (max 1.22e-01) and Weymouth (max 3.99e-02) and on none for the bound families. Wilcoxon adjusted p 1.11e-158 for both families, rank-biserial r = 1.0. IPOPT* reported-converged samples exceed the signed square-root Weymouth tolerance on 0.122 (ng_case8) and 0.4805 (ng_case48) of samples, and on none in the squared form.",
+   "evidence": [
+    "significance:E2 CL-RPINN vs v1 log violation ng_case8 balance",
+    "significance:E2 CL-RPINN vs v1 log violation ng_case8 weymouth",
+    "Results/figures/E2-violations.png",
+    "Results/full/tables.json",
+    "Results/qualitative/E2-ng48-sample.png"
+   ],
+   "verdict": "supported",
+   "rationale": "Criterion: \"for CL-RPINN the maximum over all samples, seeds and scenarios of the relative node-balance residual is at most 1e-5 and every other family is at most 1e-4 on both networks, and on ng_case8 the CL-RPINN per-sample log violation is lower than v1's for node balance and Weymouth by the Wilcoxon signed-rank test with Holm correction at alpha 0.05.\" The CL-RPINN relative node-balance maximum is about 1e-14, below 1e-5, every other family is below 1e-4 on both networks, and CL-RPINN is lower than v1 for node balance and Weymouth with adjusted p near 1e-158; every part holds."
+  },
+  {
+   "id": "H4",
+   "experiment": "E3",
+   "statement": "trained on cost alone, CL-RPINN has a median absolute cost gap of at most 1% to the best feasible IPOPT reference on both networks and a lower gap than v1 on ng_case8, and predicts each sample faster than IPOPT* solves it on the same machine.",
+   "metric": "absolute relative cost gap to the best feasible IPOPT reference (primary); prediction and solve time per sample; common solved subset size",
+   "test": "one-sided Wilcoxon signed-rank, CL-RPINN vs v1 absolute gap on ng_case8 per scenario, Holm over 3, alpha 0.05; rank-biserial r",
+   "criterion": "on ng_case8 the CL-RPINN absolute gap is lower than v1's by the Wilcoxon signed-rank test with Holm correction at alpha 0.05 in every scenario; on both networks the median absolute gap to the best feasible reference is at most 1% in every scenario; and the median batch-1 prediction time is below the median IPOPT* wall time on both networks, with the ratio reported.",
+   "observed": "Median CL-RPINN gap 0.0%/0.0%/0.0%/0.129%/8.799%/0.508% on ng_case8 S/M/D and ng_case48 S/M/D, over 320/320/239/320/127/47 common solved samples; v1 median gap 0.001%/0.007%/0.369% on ng_case8, adjusted p 4.89e-54/4.89e-54/2.93e-41. With the squared Weymouth form for the references, ng_case48 M has 318 common samples and a median gap of 3.258%. Median time per sample on one Mac M2, one sample per call: CL-RPINN 0.0024/0.0022/0.0022/0.0036/0.0036/0.0036 s, IPOPT* 0.176/0.177/0.179/1.803/2.612/3.337 s (ratio 74.7/79.4/81.5/498.6/735.1/930.4); 320 samples per call: 7.7e-05/7.6e-05/7.1e-05/1.7e-04/1.5e-04/1.7e-04 s per sample. v1 one sample per call on ng_case8: 0.0014/0.0014/0.0014 s.",
+   "evidence": [
+    "significance:E3 CL-RPINN vs v1 absolute gap ng_case8 S",
+    "significance:E3 CL-RPINN vs v1 absolute gap ng_case8 M",
+    "significance:E3 CL-RPINN vs v1 absolute gap ng_case8 D",
+    "Results/figures/E3-cost-time.png",
+    "Results/full/tables.json",
+    "Results/qualitative/E3-well-dispatch.png"
+   ],
+   "verdict": "partially_supported",
+   "rationale": "Criterion: \"on ng_case8 the CL-RPINN absolute gap is lower than v1's by the Wilcoxon signed-rank test with Holm correction at alpha 0.05 in every scenario; on both networks the median absolute gap to the best feasible reference is at most 1% in every scenario; and the median batch-1 prediction time is below the median IPOPT* wall time on both networks, with the ratio reported.\" The Wilcoxon part holds in all three ng_case8 scenarios and the time part holds on both networks. The 1% gap part holds on ng_case8 and on ng_case48 S and D but fails on ng_case48 M (median 8.8%, 3.3% with the squared-form references). By the hypothesis matrix, time plus one network's gap part is partially supported."
+  }
+ ],
+ "novelty": {
+  "claim": "A neural surrogate whose closure layers place every constraint family of a multi-source gas network with compressor cycles at solver-level residuals by construction, trained on cost alone, that returns a feasible dispatch for every demand sample where IPOPT returns none on ng_case48 and the penalty-trained v1 violates the equalities, within 1% of the best feasible cost on five of six cells, and two to three orders of magnitude faster than IPOPT*.",
+  "verdict": "justified",
+  "evidence": [
+   "significance:E1 CL-RPINN vs IPOPT solved ng_case48 M",
+   "significance:E2 CL-RPINN vs v1 log violation ng_case8 balance",
+   "significance:E3 CL-RPINN vs v1 absolute gap ng_case8 D",
+   "Results/figures/E1-convergence.png",
+   "Results/figures/E2-violations.png"
+  ],
+  "rationale": "The claim is worded on what the runs show: feasibility on every sample (E1, McNemar against IPOPT adjusted p near 1e-95 on ng_case48), residuals at solver level against v1 (E2), and a gap within 1% on five of six cells, with ng_case48 M stated as the exception (E3)."
+ },
+ "qualitative": [
+  {
+   "title": "IPOPT converged sample with flow against the pressure difference",
+   "kind": "qualitative",
+   "method": "ng_case8 scenario M sample 210, drawn on a circular layout of the network: pipe flows (MMSCFD) on the edges, node number and pressure (psia) beside each node, compressors dashed; the pipes in red carry more than 1 MMSCFD against the sign of their squared-pressure difference.",
+   "figure": "Results/qualitative/E0-ipopt-reversed-flow.png",
+   "reading": "IPOPT reports this sample as converged while two pipes carry up to 32 MMSCFD from the lower-pressure end to the higher-pressure end, which the Weymouth equation forbids; the solver status alone would count it as solved."
+  },
+  {
+   "title": "Demand totals of the samples each solver leaves unsolved",
+   "kind": "qualitative",
+   "method": "Histogram of total demand per sample per network and scenario, all samples against the samples IPOPT and IPOPT* leave unsolved under the shared check.",
+   "figure": "Results/qualitative/E1-unsolved-demand.png",
+   "reading": "IPOPT fails across the whole demand band of every cell rather than only at the high end; IPOPT* fails only in ng_case8 D and ng_case48 M and D, and within those cells more often at higher total demand."
+  },
+  {
+   "title": "One ng_case48 sample, CL-RPINN against IPOPT*",
+   "kind": "qualitative",
+   "method": "Node pressures and pipe flows of the first ng_case48 scenario S sample that IPOPT* solves, CL-RPINN seed 0 against IPOPT*, with the identity line. IPOPT returns no solution on ng_case48, so IPOPT* replaces it here.",
+   "figure": "Results/qualitative/E2-ng48-sample.png",
+   "reading": "Flows and pressures of the two methods lie close to the identity line, so CL-RPINN closes the loops of the multi-source network at a dispatch close to the solver's."
+  },
+  {
+   "title": "Well dispatch on ng_case48 per scenario",
+   "kind": "qualitative",
+   "method": "Median dispatch of each of the nine wells over the common solved samples, CL-RPINN seed 0 against IPOPT*, per scenario. IPOPT returns no solution on ng_case48, so IPOPT* replaces it here.",
+   "figure": "Results/qualitative/E3-well-dispatch.png",
+   "reading": "In scenarios M and D both methods use the same wells at nearly the same rates; in scenario S CL-RPINN shifts part of the production of well 1 to wells 3 and 4, at a cost gap of 0.13%."
+  }
+ ],
+ "qualitative_not_applicable": "",
+ "limitations": [
+  "On ng_case48 M the median cost gap is 8.8% (p90 above 2000% on samples near the capacity edge), because CL-RPINN leaves about 2.9% of demand unsupplied against 2.7% for IPOPT*; closing it is future work.",
+  "The advantage over IPOPT* in solved share on ng_case48 M and D depends on the Weymouth residual form: IPOPT* fails the signed square-root form and passes the squared form on most of those samples.",
+  "The cost gap is computed on the samples both methods solve, which on ng_case48 D is 47 of 320 under the signed square-root form.",
+  "v1 has one trained model per scenario and exists only for the single-source ng_case8; it is timed in float32 and CL-RPINN in float64.",
+  "Batched prediction uses all cores of the machine, while IPOPT* was timed one sample at a time on one core; the batch-1 comparison is the matched one.",
+  "IPOPT and IPOPT* find local optima, so the reference cost is not a global optimum."
+ ],
+ "next_steps": [
+  "Close the ng_case48 M gap, for instance with a gradient through the capacity-scale factor or a penalty on unsupplied gas near the capacity edge.",
+  "Extend to further multi-source networks.",
+  "Move the remaining solver steps inside the network, toward a dispatch computed entirely by the neural network."
+ ],
+ "available_evidence": {
+  "figures": [
+   "Results/figures/E1-convergence.pdf",
+   "Results/figures/E1-convergence.png",
+   "Results/figures/E2-violations.pdf",
+   "Results/figures/E2-violations.png",
+   "Results/figures/E3-cost-time.pdf",
+   "Results/figures/E3-cost-time.png",
+   "Results/figures/convergence-curves.pdf",
+   "Results/figures/convergence-curves.png"
+  ],
+  "tables": [],
+  "qualitative": [
+   "Results/qualitative/E0-ipopt-reversed-flow.pdf",
+   "Results/qualitative/E0-ipopt-reversed-flow.png",
+   "Results/qualitative/E1-unsolved-demand.pdf",
+   "Results/qualitative/E1-unsolved-demand.png",
+   "Results/qualitative/E2-ng48-sample.pdf",
+   "Results/qualitative/E2-ng48-sample.png",
+   "Results/qualitative/E3-well-dispatch.pdf",
+   "Results/qualitative/E3-well-dispatch.png"
+  ],
+  "significance": [
+   "E0 v1 vs IPOPT* solved S",
+   "E0 IPOPT vs IPOPT* solved S",
+   "E0 v1 vs IPOPT* solved M",
+   "E0 IPOPT vs IPOPT* solved M",
+   "E0 v1 vs IPOPT* solved D",
+   "E0 IPOPT vs IPOPT* solved D",
+   "E1 CL-RPINN vs IPOPT solved ng_case8 S",
+   "E1 CL-RPINN vs IPOPT* solved ng_case8 S",
+   "E1 CL-RPINN vs IPOPT solved ng_case8 M",
+   "E1 CL-RPINN vs IPOPT* solved ng_case8 M",
+   "E1 CL-RPINN vs IPOPT solved ng_case8 D",
+   "E1 CL-RPINN vs IPOPT* solved ng_case8 D",
+   "E1 CL-RPINN vs IPOPT solved ng_case48 S",
+   "E1 CL-RPINN vs IPOPT* solved ng_case48 S",
+   "E1 CL-RPINN vs IPOPT solved ng_case48 M",
+   "E1 CL-RPINN vs IPOPT* solved ng_case48 M",
+   "E1 CL-RPINN vs IPOPT solved ng_case48 D",
+   "E1 CL-RPINN vs IPOPT* solved ng_case48 D",
+   "E2 CL-RPINN vs v1 log violation ng_case8 balance",
+   "E2 CL-RPINN vs v1 log violation ng_case8 weymouth",
+   "E3 CL-RPINN vs v1 absolute gap ng_case8 S",
+   "E3 CL-RPINN vs v1 absolute gap ng_case8 M",
+   "E3 CL-RPINN vs v1 absolute gap ng_case8 D"
+  ]
+ }
+}

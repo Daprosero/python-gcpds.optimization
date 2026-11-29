@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "stage": "poc",
+  "protocol": "experiments/experiments-cl-rpinn-experiments-on-the-mpng-8-node-and-48-node-gas-netw-v03.md",
+  "generated_at": "2026-11-29T02:44:12Z",
+  "summary": "The fast proof of concept trained CL-RPINN only, seed 0, 100 epochs (learning-rate drops at 67/83/97) instead of 600, on four cells (ng_case48 S, M, D and ng_case8 M) on Kaggle CPU sessions at commit d649b6f. On every evaluated cell the shared feasibility check marks all 320 held-out samples solved, with every worst residual at most 1.4e-09 per unit, far below the 1e-4 tolerance. The cost gap to IPOPT* is within 1% at the median on ng_case48 S and ng_case8 M but not on ng_case48 M (median 7.85%, p90 605.66%) or D (median 1.98%). No arm other than CL-RPINN was rerun and no McNemar or Wilcoxon test was run, so every hypothesis stays inconclusive at this scale; feasibility looks supported, the cost hypothesis (H4 here, E3, proposal H3) does not yet.",
+  "discussion_type": [
+    "comparative",
+    "cost",
+    "failure-analysis"
+  ],
+  "metrics": [
+    {
+      "name": "solved share under the shared feasibility check",
+      "role": "primary",
+      "why": "decides E1 (convergence) for every arm with one checker",
+      "source": "Results/fast-poc/<run>/out/check.txt"
+    },
+    {
+      "name": "per-sample maximum violation per constraint family (per unit)",
+      "role": "primary",
+      "why": "decides E2 against the 1e-5 node-balance and 1e-4 family bounds",
+      "source": "Results/fast-poc/<run>/out/check.txt (worst)"
+    },
+    {
+      "name": "relative cost gap to IPOPT* on samples IPOPT* reports ok (median and p90)",
+      "role": "primary",
+      "why": "the E3 gap, here against IPOPT* only and before the full 600-epoch training",
+      "source": "Results/fast-poc/poc_report.jsonl"
+    },
+    {
+      "name": "capacity-scale binding share (theta < 0.999)",
+      "role": "secondary",
+      "why": "E1 records it because the capacity factor carries no gradient",
+      "source": "Results/fast-poc/poc_report.jsonl"
+    },
+    {
+      "name": "seconds per training epoch on Kaggle CPU",
+      "role": "secondary",
+      "why": "timing probe that sizes the full runs",
+      "source": "Results/timing.json"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "experiment": "E0",
+      "statement": "on ng_case8, v1 leaves node-balance and Weymouth residuals above the feasibility tolerance on a share of the held-out samples in every scenario, and IPOPT reports as converged samples that violate the Weymouth equation, which IPOPT* does not.",
+      "metric": "solved share of v1, IPOPT and IPOPT* on ng_case8",
+      "test": "exact McNemar test with Holm correction over six comparisons, alpha 0.05",
+      "criterion": "the v1 solved share on ng_case8 is below the IPOPT* solved share in every scenario, and the IPOPT solved share is below the IPOPT* solved share in at least one scenario, both by the exact McNemar test with Holm correction over the six comparisons at alpha 0.05.",
+      "observed": "Not measured in the proof of concept: E0 re-checks the stored v1 campaign and the IPOPT/IPOPT* solves of ng_case8, and the fast pilot trained CL-RPINN only.",
+      "evidence": [],
+      "verdict": "inconclusive",
+      "rationale": "E0 was not part of the fast pilot; no v1 or IPOPT output was passed through the shared check here, so nothing decides H1 yet. It runs with the full experiments."
+    },
+    {
+      "id": "H2",
+      "experiment": "E1",
+      "statement": "CL-RPINN solves every held-out sample under the shared check on both networks and all scenarios, while IPOPT leaves a share unsolved within its 60 s cap and IPOPT* solves no larger share than CL-RPINN.",
+      "metric": "solved share under the shared check",
+      "test": "exact McNemar test with Holm correction over twelve comparisons, alpha 0.05 (not run)",
+      "criterion": "CL-RPINN solves 100% of the held-out samples on both networks and all scenarios, and its solved share is not lower than the IPOPT or the IPOPT* solved share in any of the twelve network-scenario-baseline comparisons by the exact McNemar test with Holm correction over the twelve at alpha 0.05.",
+      "observed": "CL-RPINN solved ng48-s 320/320; ng48-m 320/320; ng48-d 320/320; ng8-m 320/320 held-out samples (seed 0). Capacity-scale binding share: ng48-s 0.016; ng48-m 0.572; ng48-d 0.834; ng8-m 0.0. IPOPT on ng_case48 reports 'Time Limit Exceeded: 60' on all 320 samples of S, M and D, and IPOPT* reports ok on 320, 318 and 313 of them (solver status, not the shared check).",
+      "evidence": [
+        "Results/fast-poc/clrpinn-fast-poc-ng48-s/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-m/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-d/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng8-m/out/check.txt",
+        "Results/fast-poc/poc_report.jsonl"
+      ],
+      "verdict": "inconclusive",
+      "rationale": "Every evaluated cell is 320/320, which is what H2 predicts, but the criterion needs all 5 seeds per cell, the ng_case8 S and D cells and the McNemar comparisons against IPOPT and IPOPT* under the shared check; one seed at 100 epochs on four of six cells cannot decide it. It looks supported so far."
+    },
+    {
+      "id": "H3",
+      "experiment": "E2",
+      "statement": "on every held-out sample of both networks, every CL-RPINN residual stays at or below the H1 bound, a relative residual of 1e-5, for node balance, and below the feasibility tolerance for every other constraint family, while v1 on ng_case8 does not.",
+      "metric": "per-sample maximum violation per family",
+      "test": "maximum against the 1e-5 / 1e-4 bounds; Wilcoxon signed-rank against v1 on ng_case8 with Holm correction (not run)",
+      "criterion": "for CL-RPINN the maximum over all samples, seeds and scenarios of the relative node-balance residual is at most 1e-5 and every other family is at most 1e-4 on both networks, and on ng_case8 the CL-RPINN per-sample log violation is lower than v1's for node balance and Weymouth by the Wilcoxon signed-rank test with Holm correction at alpha 0.05.",
+      "observed": "Worst CL-RPINN residuals over the four cells, per unit: balance 5.00e-14, weymouth 1.44e-09, flow_bounds 0.00e+00, pressure 4.55e-16, ratio 4.44e-16.",
+      "evidence": [
+        "Results/fast-poc/clrpinn-fast-poc-ng48-s/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-m/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-d/out/check.txt",
+        "Results/fast-poc/clrpinn-fast-poc-ng8-m/out/check.txt"
+      ],
+      "verdict": "inconclusive",
+      "rationale": "The CL-RPINN half of the criterion holds on every evaluated cell with a margin of several orders of magnitude, also at the 1e-6 sensitivity tolerance, but the v1 comparison on ng_case8 was not run and only one seed and four cells were evaluated. The shared checker reports node balance per unit, not as the relative residual H1 names. It looks supported so far."
+    },
+    {
+      "id": "H4",
+      "experiment": "E3",
+      "statement": "trained on cost alone, CL-RPINN has a median absolute cost gap of at most 1% to the best feasible IPOPT reference on both networks and a lower gap than v1 on ng_case8, and predicts each sample faster than IPOPT* solves it on the same machine.",
+      "metric": "relative cost gap to IPOPT* (median / p90) and prediction time",
+      "test": "median gap at most 1% per cell; Wilcoxon against v1 on ng_case8 (not run); batch-1 prediction time against IPOPT* wall time on one machine (not measured on one machine)",
+      "criterion": "on ng_case8 the CL-RPINN absolute gap is lower than v1's by the Wilcoxon signed-rank test with Holm correction at alpha 0.05 in every scenario; on both networks the median absolute gap to the best feasible reference is at most 1% in every scenario; and the median batch-1 prediction time is below the median IPOPT* wall time on both networks, with the ratio reported.",
+      "observed": "Gap to IPOPT* median/p90 (samples IPOPT* reports ok): ng48-s 0.12/0.33%; ng48-m 7.85/605.66%; ng48-d 1.98/3.02%; ng8-m 0.0/0.04%. Recomputed as absolute gaps the medians are the same; CL-RPINN sits below the IPOPT* cost on 6.6% of ng_case48 S samples and on none of the others. Median CL-RPINN prediction 0.057-0.071 s per call on Kaggle CPU; IPOPT* median wall time 1.95/2.85/3.63 s (ng_case48 S/M/D) and 0.19 s (ng_case8 M) on a different machine.",
+      "evidence": [
+        "Results/fast-poc/poc_report.jsonl",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-s/out/S/record_48_seed0.json",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-m/out/M/record_48_seed0.json",
+        "Results/fast-poc/clrpinn-fast-poc-ng48-d/out/D/record_48_seed0.json",
+        "Results/fast-poc/clrpinn-fast-poc-ng8-m/out/M/record_8_seed0.json"
+      ],
+      "verdict": "inconclusive",
+      "rationale": "At 100 of the 600 declared epochs the 1% median gap holds on ng_case48 S and ng_case8 M but not on ng_case48 M or D, where the D validation cost was still falling; the reference is IPOPT* alone rather than the best feasible of IPOPT and IPOPT* under the shared check, the v1 test was not run and the times come from two machines. The pilot cannot decide H3's criterion; its cost part does not look supported yet on ng_case48 M and D. An earlier diagnosis of the same M tail (odd/tasks/clrpinn-general-zones.md L6, older code) traced it to unsupplied gas in one zone priced about 2e7 per unit against 5000 per source unit."
+    }
+  ],
+  "novelty": {
+    "claim": "a neural surrogate that returns a feasible dispatch for every demand sample of a multi-source network with compressor cycles between zones, compared against two formulations of IPOPT on ng_case48 by McNemar.",
+    "verdict": "partially_justified",
+    "evidence": [
+      "Results/fast-poc/clrpinn-fast-poc-ng48-s/out/check.txt",
+      "Results/fast-poc/clrpinn-fast-poc-ng48-m/out/check.txt",
+      "Results/fast-poc/clrpinn-fast-poc-ng48-d/out/check.txt",
+      "Results/fast-poc/poc_report.jsonl"
+    ],
+    "rationale": "On ng_case48, the multi-source network with compressor cycles, CL-RPINN returned a dispatch the shared check accepts on every one of the 960 held-out samples of S, M and D for seed 0, while IPOPT hit its 60 s cap on all of them and IPOPT* reported 9 failures. That is the behaviour the claim describes, at pilot scale: one seed, 100 epochs, no McNemar test and no shared check of the IPOPT outputs yet, and the cost side of the contribution is not yet within the declared 1% on two of the three ng_case48 scenarios."
+  },
+  "qualitative": [],
+  "qualitative_not_applicable": "The fast pilot produced no qualitative figure: the protocol's qualitative analyses (demand totals of the samples IPOPT and IPOPT* leave unsolved, one ng_case48 sample drawn on the network against IPOPT, and the ng_case48 well dispatch per scenario) need the shared check of the IPOPT outputs and the full runs, and are drawn there.",
+  "limitations": [
+    "One seed (0) per cell instead of 5; the protocol counts a sample solved only when all 5 seeds pass.",
+    "100 epochs with learning-rate drops at 67/83/97 instead of 600 with drops at 400/500/580.",
+    "Only four of the six network-scenario cells (ng_case8 S and D not run) and no v1 retraining.",
+    "No McNemar or Wilcoxon test was run; the cost gap is against IPOPT* status ok samples, not the best feasible reference under the shared check.",
+    "Training on Kaggle x86 CPU is not bit-reproducible across repeated runs; predictions from fixed weights are (the implementation log reports that commit 620153f reproduces the d649b6f predictions bit for bit; not re-measured for this discussion)."
+  ],
+  "next_steps": [
+    "Run the full experiments of protocol v03 (5 seeds, 600 epochs, all six cells) after G-EXP-POC.",
+    "Pass the stored IPOPT and IPOPT* outputs of both networks through the shared check and run the McNemar and Wilcoxon tests with Holm correction.",
+    "Watch the ng_case48 M cost tail at 600 epochs; if the median gap stays above 1% it is a finding to report, not a criterion to move."
+  ],
+  "available_evidence": {
+    "figures": [],
+    "tables": [],
+    "qualitative": [],
+    "significance": []
+  },
+  "contribution_type": {
+    "type": "Concept & Feasibility",
+    "why": "The verified findings show the idea working only at pilot scale: H2, H3 and H4 are inconclusive (one seed, 100 of 600 epochs, four of six cells, no McNemar or Wilcoxon), H1 was not run, and the novelty is partially_justified. H2/H3 observe 320/320 solved with residuals at most 1.4e-9 on every cell, but H4 misses the 1% median gap on ng_case48 M and D.",
+    "affinity": {
+      "Concept & Feasibility": {
+        "score": 74,
+        "why": "Feasibility of the closure layers on ng_case48 is shown on 960 samples for one seed, which is exactly a pilot-scale demonstration; strong, tested support (the type's bar) is still owed by the full run."
+      },
+      "Use-Inspired": {
+        "score": 66,
+        "why": "The use case is real (MPNG gas dispatch, IPOPT and IPOPT* as non-ML baselines), but the comparisons against those baselines under the shared check and their tests were not run yet."
+      },
+      "General": {
+        "score": 40,
+        "why": "A hard-constraint closure method is shown on one domain only, with cost quality unresolved on two ng_case48 scenarios; nothing yet supports a general claim."
+      },
+      "Theory": {
+        "score": 10,
+        "why": "The proof of concept measures residuals and costs; no verdict rests on a proof."
+      },
+      "Negative Results": {
+        "score": 8,
+        "why": "No hypothesis is not_supported; the ng_case48 M cost tail at 100 epochs is an open limitation, not an analysed negative finding."
+      }
+    }
+  }
+}
