@@ -178,7 +178,9 @@
   "The cost gap is computed on the samples both methods solve, which on ng_case48 D is 47 of 320 under the signed square-root form.",
   "v1 has one trained model per scenario and exists only for the single-source ng_case8; it is timed in float32 and CL-RPINN in float64.",
   "Batched prediction uses all cores of the machine, while IPOPT* was timed one sample at a time on one core; the batch-1 comparison is the matched one.",
-  "IPOPT and IPOPT* find local optima, so the reference cost is not a global optimum."
+  "IPOPT and IPOPT* find local optima, so the reference cost is not a global optimum.",
+  "No learned hard-constraint baseline (DC3, E2ELR, HardNet) was run; the penalty-trained v1 stands for learned methods.",
+  "Feasibility by construction rests on inner Newton-type closure solves; residuals reach about 1e-8 for Weymouth on ng_case8, not exactly zero."
  ],
  "next_steps": [
   "Close the ng_case48 M gap, for instance with a gradient through the capacity-scale factor or a penalty on unsupplied gas near the capacity edge.",
@@ -232,5 +234,31 @@
    "E3 CL-RPINN vs v1 absolute gap ng_case8 M",
    "E3 CL-RPINN vs v1 absolute gap ng_case8 D"
   ]
+ },
+ "contribution_type": {
+  "type": "Use-Inspired",
+  "why": "The findings support an architecture built for one real application: steady-state dispatch of MPNG gas networks, with its sources, compressor zones and Weymouth loops. It is tested against the non-ML solvers practitioners use (IPOPT, IPOPT*). H1, H2 and H3 are supported on ng_case8 and the 9-source ng_case48: 320/320 samples solved for every seed, node-balance residual about 1e-14, IPOPT 0 solved on ng_case48. H4 is partially_supported: the ng_case48 M median gap is 8.8%. The novelty verdict is justified only on gas-network terms.",
+  "affinity": {
+   "Use-Inspired": {
+    "score": 85,
+    "why": "Real MPNG use case, a design fitted to its zones, loops and compressors, comparison against the field's NLP solvers, and domain-specific failure modes (IPOPT converged on samples that fail the Weymouth check, H1) that matter to gas operators."
+   },
+   "General": {
+    "score": 55,
+    "why": "The closure-layer, Ivanov-type idea could apply elsewhere, but the evidence covers only two gas networks, and no general hard-constraint baseline (DC3, E2ELR, HardNet) was run, so the findings do not support a general ML claim."
+   },
+   "Concept & Feasibility": {
+    "score": 45,
+    "why": "Full runs on two networks, 5 seeds and 3 scenarios go beyond pilot scale. H4 is only partially supported, and for this type partial support is a workshop standard."
+   },
+   "Theory": {
+    "score": 15,
+    "why": "Propositions 1 to 3 in r11 give existence and uniqueness of the closures, but they support the design and are not the contribution. No new proof technique is claimed or tested."
+   },
+   "Negative Results": {
+    "score": 10,
+    "why": "No central hypothesis is not_supported. The v1 and IPOPT failures are baseline diagnostics, not the paper's thesis."
+   }
+  }
  }
 }

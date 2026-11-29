@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "kind": "experiments",
+  "claim": "On both MPNG networks, the closure layers let CL-RPINN solve every held-out sample, where IPOPT and RPINN v1 fail",
+  "focal": "closure",
+  "nodes": [
+    {
+      "id": "data",
+      "label": "320 held-out samples per cell",
+      "role": "state",
+      "row": "spine"
+    },
+    {
+      "id": "train",
+      "label": "Train on cost, 5 seeds",
+      "role": "operator",
+      "row": "spine"
+    },
+    {
+      "id": "closure",
+      "label": "Closure layers close every constraint",
+      "role": "focal",
+      "row": "spine"
+    },
+    {
+      "id": "check",
+      "label": "Check all arms at 1e-4",
+      "role": "operator",
+      "row": "spine"
+    },
+    {
+      "id": "test",
+      "label": "McNemar and Wilcoxon, Holm",
+      "role": "operator",
+      "row": "spine"
+    },
+    {
+      "id": "e0",
+      "label": "E0: v1 solves 0 of 320",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "train"
+    },
+    {
+      "id": "e1",
+      "label": "E1: 320 of 320 in 6 cells",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "closure"
+    },
+    {
+      "id": "e2",
+      "label": "E2: residuals at most 3.5e-8",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "check"
+    },
+    {
+      "id": "e3",
+      "label": "E3: gap within 1% in 5 of 6",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "test"
+    },
+    {
+      "id": "cells",
+      "label": "Networks 8 and 48, scenarios S, M, D",
+      "role": "context",
+      "row": "context",
+      "near": "data"
+    },
+    {
+      "id": "arms",
+      "label": "Against RPINN v1, IPOPT and IPOPT*",
+      "role": "context",
+      "row": "context",
+      "near": "test"
+    }
+  ],
+  "edges": [
+    {
+      "from": "data",
+      "to": "train",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "train",
+      "to": "closure",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "closure",
+      "to": "check",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "check",
+      "to": "test",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "test",
+      "to": "e0",
+      "semantics": "data",
+      "prominence": "secondary"
+    },
+    {
+      "from": "test",
+      "to": "e1",
+      "semantics": "data",
+      "prominence": "secondary"
+    },
+    {
+      "from": "test",
+      "to": "e2",
+      "semantics": "data",
+      "prominence": "secondary"
+    },
+    {
+      "from": "test",
+      "to": "e3",
+      "semantics": "data",
+      "prominence": "secondary"
+    }
+  ],
+  "sources": [
+    "Experimental_AGREED.md",
+    "Results/discussion.json",
+    "Results/full/tables.json",
+    "experiments/experiments-cl-rpinn-experiments-on-the-mpng-8-node-and-48-node-gas-netw-v03.md"
+  ]
+}
