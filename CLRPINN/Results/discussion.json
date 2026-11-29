@@ -130,7 +130,7 @@
   }
  ],
  "novelty": {
-  "claim": "A neural surrogate whose closure layers place every constraint family of a multi-source gas network with compressor cycles at solver-level residuals by construction, trained on cost alone, that returns a feasible dispatch for every demand sample where IPOPT returns none on ng_case48 and the penalty-trained v1 violates the equalities, within 1% of the best feasible cost on five of six cells, and two to three orders of magnitude faster than IPOPT*.",
+  "claim": "A hybrid neural surrogate for steady-state natural-gas network optimization in which small convex solvers, embedded as differentiable layers, make every hard constraint (node balance, Weymouth, flow and pressure bounds, and compression ratios) hold by construction for any topology derived from the network incidence matrix, including multiple sources and compressor cycles, so that, like a classical solver, it optimizes the operating cost without adding penalty terms to the objective.",
   "verdict": "justified",
   "evidence": [
    "significance:E1 CL-RPINN vs IPOPT solved ng_case48 M",
