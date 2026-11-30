@@ -3,7 +3,7 @@
  "stage": "full",
  "protocol": "experiments/experiments-cl-rpinn-experiments-on-the-mpng-8-node-and-48-node-gas-netw-v03.md",
  "generated_at": "2026-11-29T20:14:02Z",
- "summary": "Thirty full runs (CL-RPINN, ng_case8 and ng_case48, scenarios S, M and D, 5 seeds, 600 epochs) were checked with the shared feasibility check against RPINN v1, IPOPT and IPOPT*. CL-RPINN solves every held-out sample with every seed in every cell, with node-balance residuals near 1e-14 and every other family below 1e-4, while v1 violates node balance and Weymouth on every ng_case8 sample and IPOPT never returns a solution on ng_case48 within 60 s. Trained on cost alone, CL-RPINN matches the best feasible reference cost on ng_case8 (median gap 0.0%) and stays within 1% on ng_case48 S and D; on ng_case48 M the median gap is 8.8% because CL-RPINN leaves slightly more demand unsupplied, whose unit cost is about a hundred times that of supplied gas, which is the open point for future work. One prediction takes about 2 to 4 ms against 0.18 to 3.3 s for IPOPT* on the same machine. H1 to H3 are supported and H4 partially supported.",
+ "summary": "Thirty full runs (CL-RPINN, ng_case8 and ng_case48, scenarios S, M and D, 5 seeds, 600 epochs) were checked with the shared feasibility check against RPINN v1, IPOPT and IPOPT*. CL-RPINN solves every held-out sample with every seed in every cell, with node-balance residuals near 1e-14 and every other family below 1e-4, while v1 violates node balance and Weymouth on every ng_case8 sample and IPOPT never returns a solution on ng_case48 within 60 s. Trained on cost alone, CL-RPINN matches the best feasible reference cost on ng_case8 (median gap 0.0%) and stays within 1% on ng_case48 S and D; on ng_case48 M the median gap is 8.8% because CL-RPINN leaves slightly more demand unsupplied, whose unit cost is about a hundred times that of supplied gas, which is the open point for future work. One prediction takes about 2 to 4 ms against 0.18 to 3.3 s for IPOPT* on the same machine. H-E0 to H-E2 are supported and H-E3 partially supported.",
  "discussion_type": [
   "comparative",
   "failure-analysis",
@@ -43,7 +43,7 @@
  ],
  "hypotheses": [
   {
-   "id": "H1",
+   "id": "H-E0",
    "experiment": "E0",
    "statement": "on ng_case8, v1 leaves node-balance and Weymouth residuals above the feasibility tolerance on a share of the held-out samples in every scenario, and IPOPT reports as converged samples that violate the Weymouth equation, which IPOPT* does not.",
    "metric": "solved share under the shared check (primary); maximum node-balance and Weymouth residuals; IPOPT converged samples failing the Weymouth check",
@@ -64,7 +64,7 @@
    "rationale": "Criterion: \"the v1 solved share on ng_case8 is below the IPOPT* solved share in every scenario, and the IPOPT solved share is below the IPOPT* solved share in at least one scenario, both by the exact McNemar test with Holm correction over the six comparisons at alpha 0.05.\" v1 solves 0 samples against 320/320/202 for IPOPT* (all three adjusted p below 1e-60), and IPOPT solves fewer than IPOPT* in all three scenarios (adjusted p at most 2.0e-11); both parts hold. On ng_case8 D, 37 samples are solved by IPOPT and not by IPOPT*, a failure of the signed square-root Weymouth form that E1 reports."
   },
   {
-   "id": "H2",
+   "id": "H-E1",
    "experiment": "E1",
    "statement": "CL-RPINN solves every held-out sample under the shared check on both networks and all scenarios, while IPOPT leaves a share unsolved within its 60 s cap and IPOPT* solves no larger share than CL-RPINN.",
    "metric": "solved share under the shared check (primary); IPOPT and IPOPT* status counts; capacity-scale binding share",
@@ -92,7 +92,7 @@
    "rationale": "Criterion: \"CL-RPINN solves 100% of the held-out samples on both networks and all scenarios, and its solved share is not lower than the IPOPT or the IPOPT* solved share in any of the twelve network-scenario-baseline comparisons by the exact McNemar test with Holm correction over the twelve at alpha 0.05.\" CL-RPINN reaches 100% in every cell, and in none of the twelve comparisons is its solved share lower than the baseline's. The advantage over IPOPT* on ng_case48 M and D rests on the signed square-root Weymouth form; under the squared form IPOPT* solves 99.4% and 97.8%, so the claim of feasibility for CL-RPINN holds in both forms while the size of the gap to IPOPT* depends on the form."
   },
   {
-   "id": "H3",
+   "id": "H-E2",
    "experiment": "E2",
    "statement": "on every held-out sample of both networks, every CL-RPINN residual stays at or below the H1 bound, a relative residual of 1e-5, for node balance, and below the feasibility tolerance for every other constraint family, while v1 on ng_case8 does not.",
    "metric": "per-sample maximum violation per constraint family (primary); share of samples above tolerance",
@@ -110,7 +110,7 @@
    "rationale": "Criterion: \"for CL-RPINN the maximum over all samples, seeds and scenarios of the relative node-balance residual is at most 1e-5 and every other family is at most 1e-4 on both networks, and on ng_case8 the CL-RPINN per-sample log violation is lower than v1's for node balance and Weymouth by the Wilcoxon signed-rank test with Holm correction at alpha 0.05.\" The CL-RPINN relative node-balance maximum is about 1e-14, below 1e-5, every other family is below 1e-4 on both networks, and CL-RPINN is lower than v1 for node balance and Weymouth with adjusted p near 1e-158; every part holds."
   },
   {
-   "id": "H4",
+   "id": "H-E3",
    "experiment": "E3",
    "statement": "trained on cost alone, CL-RPINN has a median absolute cost gap of at most 1% to the best feasible IPOPT reference on both networks and a lower gap than v1 on ng_case8, and predicts each sample faster than IPOPT* solves it on the same machine.",
    "metric": "absolute relative cost gap to the best feasible IPOPT reference (primary); prediction and solve time per sample; common solved subset size",
@@ -237,11 +237,11 @@
  },
  "contribution_type": {
   "type": "Use-Inspired",
-  "why": "The findings support an architecture built for one real application: steady-state dispatch of MPNG gas networks, with its sources, compressor zones and Weymouth loops. It is tested against the non-ML solvers practitioners use (IPOPT, IPOPT*). H1, H2 and H3 are supported on ng_case8 and the 9-source ng_case48: 320/320 samples solved for every seed, node-balance residual about 1e-14, IPOPT 0 solved on ng_case48. H4 is partially_supported: the ng_case48 M median gap is 8.8%. The novelty verdict is justified only on gas-network terms.",
+  "why": "The findings support an architecture built for one real application: steady-state dispatch of MPNG gas networks, with its sources, compressor zones and Weymouth loops. It is tested against the non-ML solvers practitioners use (IPOPT, IPOPT*). H-E0, H-E1 and H-E2 are supported on ng_case8 and the 9-source ng_case48: 320/320 samples solved for every seed, node-balance residual about 1e-14, IPOPT 0 solved on ng_case48. H-E3 is partially_supported: the ng_case48 M median gap is 8.8%. The novelty verdict is justified only on gas-network terms.",
   "affinity": {
    "Use-Inspired": {
     "score": 85,
-    "why": "Real MPNG use case, a design fitted to its zones, loops and compressors, comparison against the field's NLP solvers, and domain-specific failure modes (IPOPT converged on samples that fail the Weymouth check, H1) that matter to gas operators."
+    "why": "Real MPNG use case, a design fitted to its zones, loops and compressors, comparison against the field's NLP solvers, and domain-specific failure modes (IPOPT converged on samples that fail the Weymouth check, H-E0) that matter to gas operators."
    },
    "General": {
     "score": 55,
@@ -249,7 +249,7 @@
    },
    "Concept & Feasibility": {
     "score": 45,
-    "why": "Full runs on two networks, 5 seeds and 3 scenarios go beyond pilot scale. H4 is only partially supported, and for this type partial support is a workshop standard."
+    "why": "Full runs on two networks, 5 seeds and 3 scenarios go beyond pilot scale. H-E3 is only partially supported, and for this type partial support is a workshop standard."
    },
    "Theory": {
     "score": 15,
