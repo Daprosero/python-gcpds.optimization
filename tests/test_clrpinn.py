@@ -437,11 +437,14 @@ def test_isolated_run_trains_checks_and_records_what_it_ran(tmp_path, monkeypatc
     from CLRPINN import kaggle_runs
 
     monkeypatch.setattr(kaggle_runs, "pinned_python", lambda: (sys.executable, None))
+    monkeypatch.setenv("FORGE_RUN_MODE", "smoke")
+    monkeypatch.chdir(tmp_path)
     res = kaggle_runs.run_isolated(out=str(tmp_path), net="8", tip="S", seed=1, reg=0.0, epochs=1, samples=400,
                                    test_samples=2)
     assert (res["net"], res["tip"], res["seed"], res["reg"], res["epochs"]) == ("8", "S", 1, 0, 1)
     assert res["samples"] == 2 and res["solved"] == 2
     assert json.loads((tmp_path / "summary.json").read_text()) == res
+    assert json.loads((tmp_path / "shard.json").read_text())["summary"] == res
     rec = json.loads((tmp_path / "S" / "record_8_seed1.json").read_text())
     assert rec["reg"] == 0 and rec["epochs"] == 1 and rec["n"] == 400
     assert (tmp_path / "S" / "pred_8_seed1.npz").exists()
@@ -456,3 +459,24 @@ def test_isolated_run_raises_when_the_training_fails(tmp_path, monkeypatch):
     with pytest.raises(subprocess.CalledProcessError):
         kaggle_runs.run_isolated(out=str(tmp_path), tip="no-such-scenario")
     assert not (tmp_path / "summary.json").exists()
+
+
+def test_remote_run_leaves_its_evidence_stamp_and_a_local_run_does_not(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from pathlib import Path
+    from CLRPINN import kaggle_runs
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FORGE_RUN_MODE", raising=False)
+    assert kaggle_runs.write_stamp({"solved": 2}) is None
+    assert not (tmp_path / "shard.json").exists()
+
+    monkeypatch.setenv("FORGE_RUN_MODE", "smoke")
+    stamp = json.loads(kaggle_runs.write_stamp({"solved": 2}).read_text())
+    repo = Path(kaggle_runs.__file__).resolve().parents[2]
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
+    assert stamp["evidence"]["commit"] == head.stdout.strip()
+    assert stamp["environment"]["device"]["kind"] == "cpu" and stamp["environment"]["device"]["name"]
+    assert stamp["mode"] == "smoke" and stamp["summary"] == {"solved": 2}
+    assert (tmp_path / "shard.json").exists()

@@ -2,7 +2,8 @@
 
 A remote job calls ``run_isolated``. It runs the commands below under Python 3.11 with the pinned
 packages of the original runs (``RPINN.kaggle_units.PINS``) and writes ``summary.json`` beside
-the products of ``CLRPINN.poc_runs``. The job fails when the training or the check fails.
+the products of ``CLRPINN.poc_runs``. Under the remote runner it also writes ``shard.json``, the evidence
+stamp a rehearsal needs. The job fails when the training or the check fails.
 
 Usage::
 
@@ -13,10 +14,28 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
-from RPINN.kaggle_units import pinned_python
+from RPINN.kaggle_units import machine, pinned_python
+
+
+def write_stamp(summary: dict) -> Path | None:
+    """Write ``shard.json`` in the working directory, only under the remote runner (``FORGE_RUN_MODE``)."""
+    mode = os.environ.get("FORGE_RUN_MODE")
+    if not mode:
+        return None
+    repo = Path(__file__).resolve().parents[2]
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
+    host = machine()
+    stamp = {"mode": mode, "evidence": {"commit": head.stdout.strip()},
+             "environment": {"device": {"kind": "cpu", "name": host["cpu"] or host["platform"]},
+                             "cores": host["cores"], "platform": host["platform"]},
+             "summary": summary}
+    path = Path("shard.json").resolve()
+    path.write_text(json.dumps(stamp, indent=1))
+    return path
 
 
 def run_isolated(out: str = "out", net: str = "48", tip: str = "M", seed: int = 0, reg: float = 1e-4,
@@ -32,7 +51,9 @@ def run_isolated(out: str = "out", net: str = "48", tip: str = "M", seed: int = 
         train += ["--test-samples", str(test_samples)]
     subprocess.run(train, env=env, check=True)
     subprocess.run([python, "-m", "CLRPINN.kaggle_runs", *which], env=env, check=True)
-    return json.loads((target / "summary.json").read_text())
+    res = json.loads((target / "summary.json").read_text())
+    write_stamp(res)
+    return res
 
 
 def summarize(out: str | Path, net: str, tip: str, seed: int) -> dict:
