@@ -3,11 +3,13 @@
 The training and held-out demands are the ones ``RPINN.paper_runs.held_out_split`` draws for the
 same network and scenario, so CL-RPINN, RPINN v1 and IPOPT are compared on identical samples. The
 schedule matches the v1 campaign: 600 epochs, batch 256, validation split 0.2 and the learning rate
-divided by ten at epochs 400, 500 and 580. The only loss is the normalised operating cost.
+divided by ten at epochs 400, 500 and 580. The loss is the normalised operating
+cost plus an L1/L2 regularization of the hidden layer weights (``--reg``, 1e-4 for both by default;
+0 leaves the cost alone).
 
 Usage::
 
-    python -m CLRPINN.poc_runs --out DIR [--net 8] [--tip S] [--seed 0] [--epochs 600]
+    python -m CLRPINN.poc_runs --out DIR [--net 8] [--tip S] [--seed 0] [--epochs 600] [--reg 1e-4]
 
 Writes under ``DIR/{tip}/``:
 
@@ -48,18 +50,19 @@ def held_out_split(net: str, tip: str, n: int = pr.N_SAMPLES):
 
 def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epochs: int = pr.EPOCHS,
             n: int = pr.N_SAMPLES, test_samples: int = pr.IPOPT_SAMPLES, verbose: int = 2,
-            lr_epochs=pr.LR_EPOCHS) -> dict:
+            lr_epochs=pr.LR_EPOCHS, reg: float = 1e-4) -> dict:
     """Train CL-RPINN on one network and scenario and write weights, record and predictions.
 
     ``lr_epochs`` are the epochs at which the learning rate is divided by ten (the v1 schedule by
-    default); a shorter run can compress the schedule to test its effect.
+    default); a shorter run can compress the schedule to test its effect. ``reg`` is the L1 and the L2
+    factor of the hidden layer weights; with 0 the loss is the cost alone.
     """
     out = Path(out) / tip
     out.mkdir(parents=True, exist_ok=True)
     X_train, X_test = held_out_split(net, tip, n=n)
     X_test = X_test[:test_samples]
     path = str(net_path(net))
-    model = clr.flow_model_v2(path, seed=pr._seed(seed, "clrpinn", net, tip))
+    model = clr.flow_model_v2(path, a=reg, b=reg, c=reg, seed=pr._seed(seed, "clrpinn", net, tip))
     clock = pr._EpochClock()
     t0 = time.perf_counter()
     hist = model.fit(X_train, {"Cost": np.zeros((len(X_train), 1), "float32")}, epochs=epochs,
@@ -72,7 +75,7 @@ def run_poc(out: str | Path, net: str = "8", tip: str = "S", seed: int = 0, epoc
     pred = predict_float64(out.parent, net, tip, seed, X_test)
 
     rec = {
-        "net": net, "tip": tip, "seed": seed, "n": n, "epochs": epochs, "lr_epochs": list(lr_epochs),
+        "net": net, "tip": tip, "seed": seed, "n": n, "epochs": epochs, "lr_epochs": list(lr_epochs), "reg": reg,
         "train_samples": len(X_train),
         "test_samples": len(X_test), "train_seconds": train_seconds, "epoch_seconds": clock.seconds,
         "loss": {k: [float(v) for v in vals] for k, vals in hist.history.items()},
@@ -178,8 +181,10 @@ def main(argv=None) -> None:
     ap.add_argument("--samples", type=int, default=pr.N_SAMPLES)
     ap.add_argument("--test-samples", type=int, default=pr.IPOPT_SAMPLES)
     ap.add_argument("--lr-epochs", type=int, nargs="+", default=list(pr.LR_EPOCHS))
+    ap.add_argument("--reg", type=float, default=1e-4, help="L1 and L2 factor of the hidden layer weights")
     a = ap.parse_args(argv)
-    rec = run_poc(a.out, a.net, a.tip, a.seed, a.epochs, a.samples, a.test_samples, lr_epochs=a.lr_epochs)
+    rec = run_poc(a.out, a.net, a.tip, a.seed, a.epochs, a.samples, a.test_samples, lr_epochs=a.lr_epochs,
+                  reg=a.reg)
     print(json.dumps({k: rec[k] for k in ("net", "tip", "seed", "epochs", "train_seconds", "balance_max",
                                           "predict_median_seconds")}), flush=True)
 

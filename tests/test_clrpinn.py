@@ -414,3 +414,45 @@ def test_poc_run_applies_a_compressed_learning_rate_schedule(tmp_path):
     rec = poc_runs.run_poc(tmp_path, net="8", tip="S", epochs=4, n=400, test_samples=2, verbose=0, lr_epochs=(1, 2, 3))
     assert rec["lr_epochs"] == [1, 2, 3]
     assert json.loads((tmp_path / "S" / "record_8_seed0.json").read_text())["lr_epochs"] == [1, 2, 3]
+
+
+def test_weight_regularization_can_be_switched_off(tmp_path):
+    import json
+    from CLRPINN import poc_runs
+
+    poc_runs.main(["--out", str(tmp_path / "off"), "--epochs", "1", "--samples", "400", "--test-samples", "2",
+                   "--reg", "0"])
+    off = json.loads((tmp_path / "off" / "S" / "record_8_seed0.json").read_text())
+    assert off["reg"] == 0
+    assert off["loss"]["loss"] == pytest.approx(off["loss"]["Cost_loss"])
+
+    on = poc_runs.run_poc(tmp_path / "on", net="8", tip="S", epochs=1, n=400, test_samples=2, verbose=0)
+    assert on["reg"] == 1e-4
+    assert on["loss"]["loss"][0] > on["loss"]["Cost_loss"][0] + 1e-3
+
+
+def test_isolated_run_trains_checks_and_records_what_it_ran(tmp_path, monkeypatch):
+    import json
+    import sys
+    from CLRPINN import kaggle_runs
+
+    monkeypatch.setattr(kaggle_runs, "pinned_python", lambda: (sys.executable, None))
+    res = kaggle_runs.run_isolated(out=str(tmp_path), net="8", tip="S", seed=1, reg=0.0, epochs=1, samples=400,
+                                   test_samples=2)
+    assert (res["net"], res["tip"], res["seed"], res["reg"], res["epochs"]) == ("8", "S", 1, 0, 1)
+    assert res["samples"] == 2 and res["solved"] == 2
+    assert json.loads((tmp_path / "summary.json").read_text()) == res
+    rec = json.loads((tmp_path / "S" / "record_8_seed1.json").read_text())
+    assert rec["reg"] == 0 and rec["epochs"] == 1 and rec["n"] == 400
+    assert (tmp_path / "S" / "pred_8_seed1.npz").exists()
+
+
+def test_isolated_run_raises_when_the_training_fails(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    from CLRPINN import kaggle_runs
+
+    monkeypatch.setattr(kaggle_runs, "pinned_python", lambda: (sys.executable, None))
+    with pytest.raises(subprocess.CalledProcessError):
+        kaggle_runs.run_isolated(out=str(tmp_path), tip="no-such-scenario")
+    assert not (tmp_path / "summary.json").exists()
