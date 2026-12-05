@@ -99,10 +99,12 @@ for net in NETS:
             m.load_weights(str(fetched / r["slug"] / "out" / tip / f"model_{net}_seed{r['seed']}.weights.h5"))
             theta.append(tf.keras.Model(m.inputs, m.get_layer("capacity").output[2]).predict(X, verbose=0)[:, 0])
         rec = [json.load(open(fetched / r["slug"] / "out" / tip / f"record_{net}_seed{r['seed']}.json")) for r in runs]
+        # IPOPT on ng_case8 was rerun on the timing machine (Mac, GEKKO 1.3.3); IPOPT* and the 48-node solves were run there too.
         base = (ROOT / "CLRPINN/Data/net48-run" / tip) if net == "48" else (ROOT / "RPINN/Data/v1-paper-run" / tip)
+        src = {"ipopt": (ROOT / "CLRPINN/Data/net8-ipopt-mac" / tip) if net == "8" else base, "ipopt_star": base}
         ref = {}
         for k in ("ipopt", "ipopt_star"):
-            s = np.load(base / k / f"{net}.npz"); assert np.allclose(s["X"], X)
+            s = np.load(src[k] / k / f"{net}.npz"); assert np.allclose(s["X"], X)
             if s["F"].shape[1] == 0:
                 ref[k] = {"solved": np.zeros(len(X), bool), "solved_squared": np.zeros(len(X), bool), "status": s["status"], "v": None, "cost": None}
             else:
@@ -114,8 +116,8 @@ for net in NETS:
             tf.keras.backend.set_floatx("float64"); assert np.allclose(o["X"], X)
             v1 = {"v": viol(path, X, o["F"], o["P"]), "cost": c(o["F"])}
         data[net, tip] = {"F0": preds[0]["F"], "P0": preds[0]["P"],
-                          "refF": {k: np.load(base / k / f"{net}.npz")["F"] for k in ("ipopt", "ipopt_star")},
-                          "refP": {k: np.load(base / k / f"{net}.npz")["P"] for k in ("ipopt", "ipopt_star")},
+                          "refF": {k: np.load(src[k] / k / f"{net}.npz")["F"] for k in ("ipopt", "ipopt_star")},
+                          "refP": {k: np.load(src[k] / k / f"{net}.npz")["P"] for k in ("ipopt", "ipopt_star")},
                           "X": X, "cv": cv, "theta": theta, "rec": rec, "ref": ref, "v1": v1,
                           "ccost": [c(d["F"]) for d in preds]}
 
@@ -231,6 +233,7 @@ for net in NETS:
              "speedup_batch1_vs_ipopt_star": round(float(np.median(tm["ipopt_star_wall_seconds"]) / np.median(tp["seconds"])), 1),
              "speedup_batched_vs_ipopt_star": round(float(np.median(tm["ipopt_star_wall_seconds"]) / np.median(tb["seconds_per_sample"]["320"])), 1),
              "train_seconds_mean": round(float(np.mean([x["train_seconds"] for x in d["rec"]])), 1),
+             "train_seconds_mac_seed0": round(float(json.load(open(ROOT / "CLRPINN/Results/train-mac" / f"ng{net}" / tip / f"record_{net}_seed0.json"))["train_seconds"]), 1),
              "batch_size_seconds_per_sample": {b: float(np.median(v)) for b, v in tb["seconds_per_sample"].items()}}
         if net == "8":
             g1 = np.abs(d["v1"]["cost"][sub] - refc[sub]) / np.abs(refc[sub])

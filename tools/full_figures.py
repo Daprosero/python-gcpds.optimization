@@ -34,14 +34,18 @@ def save(fig, path):
 # E1: solved share per arm and cell
 w, h = psf.apply_style(BODY, 1.0, aspect=0.42)
 fig, ax = plt.subplots(figsize=(w, h))
-x = np.arange(len(CELLS)); bw = 0.2
+x = np.arange(len(CELLS)); bw = 0.16
+# RPINN runs only on ng_case8 and solves no sample there; its zero bars are drawn as an outline at 0.
+x8 = np.array([i for i, (n, _) in enumerate(CELLS) if n == "8"])
+v1 = {r["scenario"].split()[1]: r["v1_solved_share"] for r in T["E0"]}
+ax.bar(x8 - 2 * bw, [v1[t] for n, t in CELLS if n == "8"], bw, color=COL["v1"], edgecolor=COL["v1"], lw=2.0, label="RPINN")
 for i, (name, key) in enumerate((("CL-RPINN", "clr_solved"), ("IPOPT", "ipopt_solved"), ("IPOPT*", "ipopt_star_solved"))):
     vals = [A[f"{n}_{t}_{key}"].mean() for n, t in CELLS]
     ax.bar(x + (i - 1) * bw, vals, bw, color=COL[name], label=name)
 sq = [A[f"{n}_{t}_ipopt_star_solved_squared"].mean() for n, t in CELLS]
 ax.bar(x + 2 * bw, sq, bw, color="white", edgecolor=COL["IPOPT*"], hatch="///", label="IPOPT*, squared Weymouth")
 ax.set_xticks(x, [LAB[c] for c in CELLS]); ax.set_ylabel("Solved share"); ax.set_ylim(0, 1.05)
-ax.legend(ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.18), frameon=False)
+ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.15), frameon=False)
 save(fig, FIG / "E1-convergence.pdf")
 
 # E2: log10 per-sample maximum violation per family and arm
