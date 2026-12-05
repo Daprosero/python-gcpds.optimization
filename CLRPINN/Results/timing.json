@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "measurements": [
+    {
+      "measuredAt": "2026-11-28T18:15:10Z",
+      "host": "kaggle:alegriacarlos",
+      "device": "cpu",
+      "arm": "clrpinn-ng48-S",
+      "unit": "epoch",
+      "secondsPerUnit": 7.1588,
+      "unitsMeasured": 100
+    },
+    {
+      "measuredAt": "2026-11-28T18:15:14Z",
+      "host": "kaggle:alegriaandres",
+      "device": "cpu",
+      "arm": "clrpinn-ng48-M",
+      "unit": "epoch",
+      "secondsPerUnit": 7.9394,
+      "unitsMeasured": 100
+    },
+    {
+      "measuredAt": "2026-11-28T18:15:18Z",
+      "host": "kaggle:alejandrohincapieg",
+      "device": "cpu",
+      "arm": "clrpinn-ng48-D",
+      "unit": "epoch",
+      "secondsPerUnit": 8.1301,
+      "unitsMeasured": 100
+    },
+    {
+      "measuredAt": "2026-11-28T18:15:20Z",
+      "host": "kaggle:amalvarezme",
+      "device": "cpu",
+      "arm": "clrpinn-ng8-M",
+      "unit": "epoch",
+      "secondsPerUnit": 2.1398,
+      "unitsMeasured": 100
+    }
+  ],
+  "scales": {
+    "poc": {
+      "arms": 4,
+      "folds": 1,
+      "seeds": 1,
+      "epochs": 100
+    },
+    "full": {
+      "arms": 6,
+      "folds": 1,
+      "seeds": 5,
+      "epochs": 600
+    }
+  }
+}

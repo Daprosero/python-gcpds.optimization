@@ -1,0 +1,51 @@
+{
+  "accelerator": {
+    "architectures": [],
+    "kind": "cpu"
+  },
+  "clonePaths": [
+    "src/RPINN",
+    "RPINN/Data/Redes",
+    "RPINN/Data/Sint\u00e9ticos"
+  ],
+  "commit": "17498dc9a059479938ba1e71f85a07c94342000e",
+  "jobName": "rpinn-v1-campaign",
+  "product": "RPINN",
+  "repo": {
+    "ref": "fix/v1-paper-fidelity",
+    "url": "https://github.com/Daprosero/python-gcpds.optimization.git"
+  },
+  "run": {
+    "function": "run_campaign_isolated",
+    "kwargs": {
+      "out": "out",
+      "workers": 4
+    },
+    "module": "RPINN.kaggle_units",
+    "smoke": {
+      "function": "run_campaign_isolated",
+      "kwargs": {
+        "epochs": 2,
+        "out": "out",
+        "samples": 8,
+        "workers": 4
+      },
+      "module": "RPINN.kaggle_units"
+    }
+  },
+  "runnerTemplate": [
+    {
+      "path": "assets/runner_bootstrap.py",
+      "sha256": "7e14bf9bc678d6be54897f0a8c8ca8a6273d5f71a16e027a81df9ba36adb6a2c"
+    },
+    {
+      "path": "assets/runner_invoke.py",
+      "sha256": "0ba3872a4cab34467401fdd66bfb2afc929f974bf40bb436270372f9c456807e"
+    }
+  ],
+  "schemaVersion": 1,
+  "service": "kaggle",
+  "unresolvedReads": [
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/kaggle_units.py:147: Path(out, f'machine_unit{k:03d}.json').read_text() \u2014 read call on a path that could not be resolved"
+  ]
+}

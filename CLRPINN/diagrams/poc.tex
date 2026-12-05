@@ -1,0 +1,61 @@
+\documentclass[border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.misc,shapes.geometric,positioning,fit,backgrounds,calc}
+\renewcommand{\familydefault}{\sfdefault}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\newcommand{\psClaimFont}{\fontsize{9.68}{11.62}\selectfont\bfseries}
+\newcommand{\psSpineFont}{\fontsize{9.02}{10.82}\selectfont}
+\newcommand{\psFocalFont}{\fontsize{9.02}{10.82}\selectfont\bfseries}
+\newcommand{\psNoteFont}{\fontsize{8.36}{10.03}\selectfont}
+\definecolor{psCanvas}{HTML}{F7F3E8}
+\definecolor{psInk}{HTML}{20252B}
+\definecolor{psCool}{HTML}{4F7CAC}
+\definecolor{psWarm}{HTML}{E09F3E}
+\definecolor{psAlert}{HTML}{D96855}
+\tikzset{
+  ps base/.style={align=center, text=psInk, font=\psSpineFont, inner sep=4pt},
+  ps operator/.style={ps base, rectangle, rounded corners=3pt, draw=psCool,
+    fill=psCool!14, line width=1.5pt},
+  ps state/.style={ps base, rectangle, rounded corners=8pt, draw=psInk!60, fill=psInk!7,
+    line width=1.3pt},
+  ps focal/.style={ps base, rectangle, rounded corners=5pt, draw=psAlert, fill=psWarm!32,
+    line width=1.8pt, font=\psFocalFont},
+  ps evidence/.style={ps base, rectangle, draw=psInk!45, fill=white,
+    line width=1.3pt, font=\psNoteFont},
+  ps context/.style={ps base, font=\psNoteFont, text=psInk!75, align=left, inner sep=2pt},
+  ps group/.style={rectangle, rounded corners=6pt, fill=psCool!7, draw=psCool!30,
+    line width=0.8pt, inner sep=5pt},
+  ps claim/.style={font=\psClaimFont, text=psInk, align=left, inner sep=0pt},
+  ps primary/.style={draw=psInk, line width=1.9pt, -{Stealth[length=3.0mm, width=2.6mm]}},
+  ps secondary/.style={draw=psInk!50, line width=1.4pt, -{Stealth[length=2.4mm, width=2.1mm]}},
+  ps data/.style={},
+  ps supervision/.style={dash pattern=on 5pt off 3pt},
+  ps feedback/.style={bend left=40},
+  ps inhibition/.style={-{Bar[width=3.4mm]}},
+  ps edge label/.style={font=\psNoteFont, text=psInk!80, fill=white, inner sep=1.5pt},
+}
+\begin{document}
+\begin{tikzpicture}
+% figure claim: At pilot scale, closure layers make every CL-RPINN prediction pass the shared feasibility check on the multi-source 48-node network
+% printed width: 360.0pt of a 11pt body (main.tex:option); fonts {'claim': 9.68, 'spine': 9.02, 'note': 8.36}
+\node[ps state, text width=1.66cm, minimum height=2.63cm, anchor=center] (data) at (1.00,0.00) {Held-out demand samples};
+\node[ps operator, text width=1.66cm, minimum height=2.63cm, anchor=center] (train) at (3.61,0.00) {Train on cost only};
+\node[ps focal, text width=1.66cm, minimum height=2.63cm, anchor=center] (closure) at (6.22,0.00) {Closure layers close balance and Weymouth};
+\node[ps operator, text width=1.66cm, minimum height=2.63cm, anchor=center] (check) at (8.83,0.00) {Check every sample at 1e-4};
+\node[ps state, text width=1.66cm, minimum height=2.63cm, anchor=center] (solved) at (11.44,0.00) {320 of 320 solved per cell};
+\node[ps evidence, text width=1.66cm, anchor=north] (residual) at (8.83,-2.22) {Worst residual 1.4e-9 per unit};
+\node[ps evidence, text width=1.66cm, anchor=north] (gap) at (11.44,-2.22) {Cost gap over 1\% on 48 M and D};
+\node[ps context, text width=7.00cm, anchor=south west] (scale) at (5.22,1.67) {Seed 0, 100 of 600 epochs};
+\node[ps context, text width=7.00cm, anchor=south west] (source) at (0.00,1.67) {Protocol v03};
+\coordinate (ps top) at (current bounding box.north);
+\node[ps claim, anchor=south west, text width=12.44cm] at ($(0,0 |- ps top)+(0,0.35)$) {At pilot scale, closure layers make every CL-RPINN prediction pass the shared feasibility check on the multi-source 48-node network};
+\draw[ps primary, ps data] (data.east) -- (train.west);
+\draw[ps primary, ps data] (train.east) -- (closure.west);
+\draw[ps primary, ps data] (closure.east) -- (check.west);
+\draw[ps primary, ps data] (check.east) -- (solved.west);
+\draw[ps secondary, ps data] (check.south) -- (residual.north);
+\draw[ps secondary, ps data] (solved.south) -- (gap.north);
+\end{tikzpicture}
+\end{document}

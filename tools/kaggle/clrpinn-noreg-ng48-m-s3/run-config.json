@@ -1,0 +1,75 @@
+{
+  "accelerator": {
+    "architectures": [],
+    "kind": "cpu"
+  },
+  "clonePaths": [
+    "src/RPINN",
+    "src/CLRPINN",
+    "RPINN/Data/Redes",
+    "CLRPINN/Data/Redes"
+  ],
+  "commit": "164407c5a1d35fa95edc08e4d48a5466ad8c277b",
+  "jobName": "clrpinn-noreg-ng48-m-s3",
+  "product": "CLRPINN",
+  "repo": {
+    "ref": "test/weight-regularization",
+    "url": "https://github.com/Daprosero/python-gcpds.optimization.git"
+  },
+  "run": {
+    "function": "run_isolated",
+    "kwargs": {
+      "epochs": 600,
+      "net": "48",
+      "out": "out",
+      "reg": 0.0,
+      "seed": 3,
+      "tip": "M"
+    },
+    "module": "CLRPINN.kaggle_runs",
+    "smoke": {
+      "function": "run_isolated",
+      "kwargs": {
+        "epochs": 2,
+        "net": "48",
+        "out": "out",
+        "reg": 0.0,
+        "samples": 400,
+        "seed": 3,
+        "test_samples": 8,
+        "tip": "M"
+      },
+      "module": "CLRPINN.kaggle_runs",
+      "requiredEvidence": [
+        "evidence.commit",
+        "environment.device.kind",
+        "summary.solved"
+      ]
+    }
+  },
+  "runnerTemplate": [
+    {
+      "path": "assets/runner_bootstrap.py",
+      "sha256": "7e14bf9bc678d6be54897f0a8c8ca8a6273d5f71a16e027a81df9ba36adb6a2c"
+    },
+    {
+      "path": "assets/runner_invoke.py",
+      "sha256": "0ba3872a4cab34467401fdd66bfb2afc929f974bf40bb436270372f9c456807e"
+    }
+  ],
+  "schemaVersion": 1,
+  "service": "kaggle",
+  "unresolvedReads": [
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/CLRPINN/kaggle_runs.py:54: (target / 'summary.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/CLRPINN/kaggle_runs.py:67: (Path(out) / tip / f'record_{tag}.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/kaggle_units.py:141: Path(out, f'machine_unit{k:03d}.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/CLRPINN/poc_runs.py:139: pf.ipopt(pf.RUN, tip, net) \u2014 a folded, target-contained path passed as a bare argument into an unclassified call",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/CLRPINN/poc_runs.py:139: pf.rpinn(pf.RUN, tip, net, 1) \u2014 a folded, target-contained path passed as a bare argument into an unclassified call",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/model_real_data_.py:1130: (run / 'timing' / f'{tip}_{net}.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/model_real_data_.py:1156: (run / tip / f'Modelo{s + 1}' / f'record_{net}.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/paper_figures.py:251: (Path(run) / tip / 'Modelo2' / f'record_{net}.json').read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/paper_figures.py:317: f.read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/paper_figures.py:324: timing.read_text() \u2014 read call on a path that could not be resolved",
+    "/Users/diego/Proyectos/RPINN_V2/implementations/python-gcpds.optimization/src/RPINN/paper_figures.py:354: timing.read_text() \u2014 read call on a path that could not be resolved"
+  ]
+}

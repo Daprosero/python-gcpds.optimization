@@ -130,7 +130,7 @@
   }
  ],
  "novelty": {
-  "claim": "A hybrid neural surrogate for steady-state natural-gas network optimization in which small convex solvers, embedded as differentiable layers, make every hard constraint (node balance, Weymouth, flow and pressure bounds, and compression ratios) hold by construction for any topology derived from the network incidence matrix, including multiple sources and compressor cycles, so that, like a classical solver, it optimizes the operating cost without adding penalty terms to the objective.",
+  "claim": "A neural network for optimizing steady-state natural-gas networks that uses the incidence matrix to separate the physical constraints into small convex or linear problems, embedded as differentiable layers. On feasible instances, for every decision of the neural network, the physical closure exists, is unique, and satisfies by construction the node balance, the Weymouth equation, and the flow, pressure and compression limits. The method adapts to connected networks with one or more sources whose minimum injection is zero, including networks with pipe cycles or zones connected in cycles by compressors, provided there are no directed compression cycles. It is trained on the operating cost alone, without penalties for constraint violations.",
   "verdict": "justified",
   "evidence": [
    "significance:E1 CL-RPINN vs IPOPT solved ng_case48 M",
@@ -139,7 +139,7 @@
    "Results/figures/E1-convergence.png",
    "Results/figures/E2-violations.png"
   ],
-  "rationale": "The claim is worded on what the runs show: feasibility on every sample (E1, McNemar against IPOPT adjusted p near 1e-95 on ng_case48), residuals at solver level against v1 (E2), and a gap within 1% on five of six cells, with ng_case48 M stated as the exception (E3)."
+  "rationale": "Existence and uniqueness of the closure rest on Propositions 1 to 3 of research concept r12, within its stated scope, not on the runs. The runs support the rest: feasibility on every sample (E1, McNemar against IPOPT adjusted p near 1e-95 on ng_case48), residuals at solver level against v1 (E2), and a gap within 1% on five of six cells, with ng_case48 M stated as the exception (E3)."
  },
  "qualitative": [
   {

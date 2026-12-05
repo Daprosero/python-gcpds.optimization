@@ -439,6 +439,7 @@
    "speedup_batch1_vs_ipopt_star": 74.7,
    "speedup_batched_vs_ipopt_star": 2277.7,
    "train_seconds_mean": 1165.8,
+   "train_seconds_mac_seed0": 346.8,
    "batch_size_seconds_per_sample": {
     "1": 0.0012550428375107004,
     "8": 0.0002532389312364103,
@@ -468,6 +469,7 @@
    "speedup_batch1_vs_ipopt_star": 79.4,
    "speedup_batched_vs_ipopt_star": 2337.2,
    "train_seconds_mean": 1204.6,
+   "train_seconds_mac_seed0": 322.0,
    "batch_size_seconds_per_sample": {
     "1": 0.0011622361328591068,
     "8": 0.00024948919217422373,
@@ -497,6 +499,7 @@
    "speedup_batch1_vs_ipopt_star": 81.5,
    "speedup_batched_vs_ipopt_star": 2512.0,
    "train_seconds_mean": 1053.3,
+   "train_seconds_mac_seed0": 266.2,
    "batch_size_seconds_per_sample": {
     "1": 0.0011284210936992167,
     "8": 0.00022347962344611006,
@@ -526,6 +529,7 @@
    "speedup_batch1_vs_ipopt_star": 498.6,
    "speedup_batched_vs_ipopt_star": 10666.7,
    "train_seconds_mean": 4280.1,
+   "train_seconds_mac_seed0": 1260.5,
    "batch_size_seconds_per_sample": {
     "1": 0.0020218891281274408,
     "8": 0.0005492782546753005,
@@ -551,6 +555,7 @@
    "speedup_batch1_vs_ipopt_star": 735.1,
    "speedup_batched_vs_ipopt_star": 17104.6,
    "train_seconds_mean": 3840.8,
+   "train_seconds_mac_seed0": 1117.0,
    "batch_size_seconds_per_sample": {
     "1": 0.002068126821859551,
     "8": 0.0005154207671239419,
@@ -576,6 +581,7 @@
    "speedup_batch1_vs_ipopt_star": 930.4,
    "speedup_batched_vs_ipopt_star": 19330.2,
    "train_seconds_mean": 4081.6,
+   "train_seconds_mac_seed0": 1228.5,
    "batch_size_seconds_per_sample": {
     "1": 0.0020462663406306094,
     "8": 0.0005596322281235189,

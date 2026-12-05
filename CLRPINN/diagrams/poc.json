@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "kind": "poc",
+  "claim": "At pilot scale, closure layers make every CL-RPINN prediction pass the shared feasibility check on the multi-source 48-node network",
+  "focal": "closure",
+  "nodes": [
+    {
+      "id": "data",
+      "label": "Held-out demand samples",
+      "role": "state",
+      "row": "spine"
+    },
+    {
+      "id": "train",
+      "label": "Train on cost only",
+      "role": "operator",
+      "row": "spine"
+    },
+    {
+      "id": "closure",
+      "label": "Closure layers close balance and Weymouth",
+      "role": "focal",
+      "row": "spine"
+    },
+    {
+      "id": "check",
+      "label": "Check every sample at 1e-4",
+      "role": "operator",
+      "row": "spine"
+    },
+    {
+      "id": "solved",
+      "label": "320 of 320 solved per cell",
+      "role": "state",
+      "row": "spine"
+    },
+    {
+      "id": "residual",
+      "label": "Worst residual 1.4e-9 per unit",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "check"
+    },
+    {
+      "id": "gap",
+      "label": "Cost gap over 1% on 48 M and D",
+      "role": "evidence",
+      "row": "evidence",
+      "under": "solved"
+    },
+    {
+      "id": "scale",
+      "label": "Seed 0, 100 of 600 epochs",
+      "role": "context",
+      "row": "context",
+      "near": "closure"
+    },
+    {
+      "id": "source",
+      "label": "Protocol v03",
+      "role": "context",
+      "row": "context",
+      "near": "data"
+    }
+  ],
+  "edges": [
+    {
+      "from": "data",
+      "to": "train",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "train",
+      "to": "closure",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "closure",
+      "to": "check",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "check",
+      "to": "solved",
+      "semantics": "data",
+      "prominence": "primary"
+    },
+    {
+      "from": "check",
+      "to": "residual",
+      "semantics": "data",
+      "prominence": "secondary"
+    },
+    {
+      "from": "solved",
+      "to": "gap",
+      "semantics": "data",
+      "prominence": "secondary"
+    }
+  ],
+  "sources": [
+    "AGREED.md",
+    "Results/discussion.json",
+    "Results/fast-poc/poc_report.jsonl",
+    "experiments/experiments-cl-rpinn-experiments-on-the-mpng-8-node-and-48-node-gas-netw-v03.md",
+    "proposals/research-concept-a-hybrid-rpinn-with-exact-natural-gas-network-physics-for-mu-r11.md"
+  ]
+}
