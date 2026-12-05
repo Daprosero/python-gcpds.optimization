@@ -98,6 +98,19 @@
    "adjusted_p": [
     1.4149498560666738e-73,
     1.0
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    238,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    0,
+    0
+   ],
+   "adjusted_p_squared_form": [
+    4.0750555854720206e-71,
+    1.0
    ]
   },
   {
@@ -129,6 +142,19 @@
    ],
    "adjusted_p": [
     9.904648992466717e-73,
+    1.0
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    236,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    0,
+    0
+   ],
+   "adjusted_p_squared_form": [
+    1.448908652612274e-70,
     1.0
    ]
   },
@@ -162,6 +188,19 @@
    "adjusted_p": [
     3.733809166716685e-60,
     2.407412430484045e-35
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    184,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    1,
+    0
+   ],
+   "adjusted_p_squared_form": [
+    5.709641409498709e-55,
+    1.0
    ]
   },
   {
@@ -192,6 +231,19 @@
     0
    ],
    "adjusted_p": [
+    1.1236023251261276e-95,
+    1.0
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    320,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    0,
+    0
+   ],
+   "adjusted_p_squared_form": [
     1.1236023251261276e-95,
     1.0
    ]
@@ -226,6 +278,19 @@
    "adjusted_p": [
     1.1236023251261276e-95,
     7.965459555662261e-58
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    320,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    2,
+    0
+   ],
+   "adjusted_p_squared_form": [
+    1.1236023251261276e-95,
+    1.0
    ]
   },
   {
@@ -258,6 +323,19 @@
    "adjusted_p": [
     1.1236023251261276e-95,
     1.1859972686134339e-81
+   ],
+   "clrpinn_solved_share_squared_form": 1.0,
+   "discordant_vs_ipopt_squared_form": [
+    320,
+    0
+   ],
+   "discordant_vs_ipopt_star_squared_form": [
+    7,
+    0
+   ],
+   "adjusted_p_squared_form": [
+    1.1236023251261276e-95,
+    0.09375
    ]
   }
  ],
@@ -589,6 +667,109 @@
     "128": 0.00020664915314227983,
     "320": 0.00017263248751078208
    }
+  }
+ ],
+ "E3b": [
+  {
+   "scenario": "ng_case8 S",
+   "both_solved": 320,
+   "cost_rel_diff_median_pct": 1.0468647937808576e-06,
+   "clrpinn_cost_higher": 5,
+   "clrpinn_cost_lower": 0,
+   "cost_wilcoxon_p_raw": 3.258866789206682e-54,
+   "time_wilcoxon_p_raw": 1.629433394603341e-54,
+   "cost_rank_biserial": 1.0,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 0.07925891862410159,
+   "unsupplied_mean_both_ipopt_star": 0.07925891801696874,
+   "cost_wilcoxon_p_adjusted": 1.9553200735240092e-53,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
+  },
+  {
+   "scenario": "ng_case8 M",
+   "both_solved": 320,
+   "cost_rel_diff_median_pct": 2.212729197246039e-05,
+   "clrpinn_cost_higher": 3,
+   "clrpinn_cost_lower": 0,
+   "cost_wilcoxon_p_raw": 3.258866789206682e-54,
+   "time_wilcoxon_p_raw": 1.629433394603341e-54,
+   "cost_rank_biserial": 1.0,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 5.744219116483756,
+   "unsupplied_mean_both_ipopt_star": 5.74421911122811,
+   "cost_wilcoxon_p_adjusted": 1.9553200735240092e-53,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
+  },
+  {
+   "scenario": "ng_case8 D",
+   "both_solved": 202,
+   "cost_rel_diff_median_pct": 1.4585464869556064e-06,
+   "clrpinn_cost_higher": 4,
+   "clrpinn_cost_lower": 0,
+   "cost_wilcoxon_p_raw": 6.861111654292051e-13,
+   "time_wilcoxon_p_raw": 1.629433394603341e-54,
+   "cost_rank_biserial": 0.5827927620348242,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 63.348409811975024,
+   "unsupplied_mean_both_ipopt_star": 63.348409789051125,
+   "cost_wilcoxon_p_adjusted": 6.861111654292051e-13,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
+  },
+  {
+   "scenario": "ng_case48 S",
+   "both_solved": 320,
+   "cost_rel_diff_median_pct": 0.1291640621198818,
+   "clrpinn_cost_higher": 287,
+   "clrpinn_cost_lower": 33,
+   "cost_wilcoxon_p_raw": 2.765743535009188e-49,
+   "time_wilcoxon_p_raw": 1.629424434970269e-54,
+   "cost_rank_biserial": 0.9518302180685358,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 0.9866271946562073,
+   "unsupplied_mean_both_ipopt_star": 0.41814853710749994,
+   "cost_wilcoxon_p_adjusted": 1.1062974140036752e-48,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
+  },
+  {
+   "scenario": "ng_case48 M",
+   "both_solved": 127,
+   "cost_rel_diff_median_pct": 8.799474399561012,
+   "clrpinn_cost_higher": 127,
+   "clrpinn_cost_lower": 0,
+   "cost_wilcoxon_p_raw": 1.3894515759554448e-22,
+   "time_wilcoxon_p_raw": 1.629433394603341e-54,
+   "cost_rank_biserial": 1.0,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 159.73822684292531,
+   "unsupplied_mean_both_ipopt_star": 147.75737406511834,
+   "tail": {
+    "common": 127,
+    "excess_unsupplied_median_common": 10.790195328445208,
+    "excess_unsupplied_positive_common": 127,
+    "tail_samples": 13,
+    "tail_excess_unsupplied_min": 17.829697760862167,
+    "tail_excess_unsupplied_max": 27.36287829224621,
+    "tail_ipopt_star_unsupplied_max": 0.0,
+    "tail_cost_ratio_median": 24.53390840434193,
+    "tail_capacity_scale_active_any_seed": 0
+   },
+   "cost_wilcoxon_p_adjusted": 4.1683547278663345e-22,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
+  },
+  {
+   "scenario": "ng_case48 D",
+   "both_solved": 47,
+   "cost_rel_diff_median_pct": 0.5082052984976213,
+   "clrpinn_cost_higher": 47,
+   "clrpinn_cost_lower": 0,
+   "cost_wilcoxon_p_raw": 1.4210854715202004e-14,
+   "time_wilcoxon_p_raw": 1.629433394603341e-54,
+   "cost_rank_biserial": 1.0,
+   "time_rank_biserial": 1.0,
+   "unsupplied_mean_both_clrpinn": 1114.980962484063,
+   "unsupplied_mean_both_ipopt_star": 1108.1116045331448,
+   "cost_wilcoxon_p_adjusted": 2.842170943040401e-14,
+   "time_wilcoxon_p_adjusted": 9.776546609821613e-54
   }
  ],
  "curves": {

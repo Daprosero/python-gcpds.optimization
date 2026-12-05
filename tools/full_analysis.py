@@ -79,6 +79,12 @@ def viol(path, X, F, P):
     return v
 
 
+def unsupplied(path, F):
+    """Total unsupplied gas per sample (MMSCFD): the unsupplied block of the flow vector, summed over nodes and users."""
+    n = fz.network(path); o = n["nW"] + n["nT"] + n["nC"]
+    return np.asarray(F, float)[:, o:o + n["nU"] * n["N"]].reshape(len(F), n["nU"], n["N"]).sum(axis=(1, 2))
+
+
 def share(m):
     return round(float(np.mean(m)), 4)
 
@@ -119,7 +125,8 @@ for net in NETS:
                           "refF": {k: np.load(src[k] / k / f"{net}.npz")["F"] for k in ("ipopt", "ipopt_star")},
                           "refP": {k: np.load(src[k] / k / f"{net}.npz")["P"] for k in ("ipopt", "ipopt_star")},
                           "X": X, "cv": cv, "theta": theta, "rec": rec, "ref": ref, "v1": v1,
-                          "ccost": [c(d["F"]) for d in preds]}
+                          "ccost": [c(d["F"]) for d in preds], "cuns": [unsupplied(path, d["F"]) for d in preds],
+                          "path": path, "costfn": c}
 
 sig, tables = [], {}
 
@@ -171,6 +178,22 @@ for k, r in enumerate(rows):
     r["adjusted_p"] = [adj[2 * k], adj[2 * k + 1]]
 tables["E1"] = rows
 
+# E1b: the same comparison when the Weymouth equation is checked in its squared form (sensitivity of E1 to the form)
+tests = []
+for k_row, (net, tip) in enumerate((n_, t_) for n_ in NETS for t_ in TIPS):
+    d = data[net, tip]; okq = np.all([v["solved_squared"] for v in d["cv"]], axis=0); r = rows[k_row]
+    r["clrpinn_solved_share_squared_form"] = share(okq)
+    for k in ("ipopt", "ipopt_star"):
+        t = mcnemar(okq, d["ref"][k]["solved_squared"]); r[f"discordant_vs_{k}_squared_form"] = t["discordant"]
+        tests.append((f"E1b CL-RPINN vs {'IPOPT*' if k == 'ipopt_star' else 'IPOPT'} solved, squared Weymouth form, ng_case{net} {tip}", t, len(okq)))
+adj = holm([t["p"] for _, t, _ in tests])
+for (name, t, n), a in zip(tests, adj):
+    sig.append({"comparison": name, "test": "exact McNemar", "statistic": t["statistic"], "p_raw": t["p"], "p_adjusted": a,
+                "correction": "Holm over 12", "effect_size": t["effect"], "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+                "effect_ci": t["ci"], "samples": n, "alpha": ALPHA, "hypothesis": "H2", "experiment": "E1"})
+for k, r in enumerate(rows):
+    r["adjusted_p_squared_form"] = [adj[2 * k], adj[2 * k + 1]]
+
 # E2: per-family maximum violation; Wilcoxon CL-RPINN vs v1 on ng_case8 (pooled over scenarios)
 rows, tests = [], []
 for net in NETS:
@@ -212,6 +235,7 @@ for net in NETS:
         sub = ok & np.isfinite(refc)
         gap = np.mean([np.abs(ci[sub] - refc[sub]) / np.abs(refc[sub]) for ci in d["ccost"]], axis=0)
         d["gap"], d["sub"] = gap, sub
+        d["gap_all"] = np.where(np.isfinite(refc), np.mean([np.abs(ci - refc) / np.abs(np.where(np.isfinite(refc), refc, 1)) for ci in d["ccost"]], axis=0), np.nan)
         refq = np.full(len(ok), np.inf)
         for k in ("ipopt", "ipopt_star"):
             s = d["ref"][k]
@@ -249,6 +273,45 @@ for (name, t, r), a in zip(tests, adj):
                 "effect_ci": t["ci"], "samples": t["n"], "alpha": ALPHA, "hypothesis": "H4", "experiment": "E3"})
 tables["E3"] = rows
 
+# E3b: CL-RPINN against IPOPT* on the samples both solve -- cost (two-sided) and time per sample (one-sided,
+# CL-RPINN lower), Holm over the six cases each; mean unsupplied gas on the samples both solve; the 48-M tail.
+rows, cost_t, time_t = [], [], []
+for net in NETS:
+    for tip in TIPS:
+        d = data[net, tip]; ok = np.all([v["solved"] for v in d["cv"]], axis=0); st = d["ref"]["ipopt_star"]
+        both = ok & st["solved"]; cc = np.mean(d["ccost"], axis=0); cs = st["cost"]
+        uc = np.mean(d["cuns"], axis=0); us = unsupplied(d["path"], d["refF"]["ipopt_star"])
+        rel = 100 * (cc[both] - cs[both]) / np.abs(cs[both])
+        tm = json.load(open(timing / f"{net}_{tip}.json"))
+        tb, ts = np.array(tm["clrpinn_batch1_seconds"], float), np.array(tm["ipopt_star_wall_seconds"], float)
+        cw = wilcoxon(cc[both], cs[both], alternative="two-sided"); tw = wilcoxon(tb, ts, alternative="less")
+        r = {"scenario": f"ng_case{net} {tip}", "both_solved": int(both.sum()),
+             "cost_rel_diff_median_pct": float(np.median(rel)),
+             "clrpinn_cost_higher": int((rel > 1e-4).sum()), "clrpinn_cost_lower": int((rel < -1e-4).sum()),
+             "cost_wilcoxon_p_raw": float(cw.pvalue), "time_wilcoxon_p_raw": float(tw.pvalue),
+             "cost_rank_biserial": rank_biserial(cc[both] - cs[both]), "time_rank_biserial": rank_biserial(ts - tb),
+             "unsupplied_mean_both_clrpinn": float(np.mean(uc[both])),
+             "unsupplied_mean_both_ipopt_star": float(np.mean(us[both]))}
+        if net == "48" and tip == "M":
+            ex = uc - us; sub = d["sub"]; tail = sub & (d["gap_all"] >= np.percentile(d["gap_all"][sub], 90))
+            active = np.any([t < 0.999 for t in d["theta"]], axis=0)
+            r["tail"] = {"common": int(sub.sum()), "excess_unsupplied_median_common": float(np.median(ex[sub])),
+                         "excess_unsupplied_positive_common": int((ex[sub] > 0).sum()), "tail_samples": int(tail.sum()),
+                         "tail_excess_unsupplied_min": float(ex[tail].min()), "tail_excess_unsupplied_max": float(ex[tail].max()),
+                         "tail_ipopt_star_unsupplied_max": float(us[tail].max()),
+                         "tail_cost_ratio_median": float(np.median((cc / cs)[tail])),
+                         "tail_capacity_scale_active_any_seed": int((tail & active).sum())}
+        cost_t.append(cw.pvalue); time_t.append(tw.pvalue); rows.append(r)
+for r, a, b in zip(rows, holm(cost_t), holm(time_t)):
+    r["cost_wilcoxon_p_adjusted"] = a; r["time_wilcoxon_p_adjusted"] = b
+    sig.append({"comparison": f"E3b CL-RPINN vs IPOPT* cost {r['scenario']}", "test": "Wilcoxon signed-rank, two-sided",
+                "p_raw": r["cost_wilcoxon_p_raw"], "p_adjusted": a, "correction": "Holm over 6", "effect_size": r["cost_rank_biserial"],
+                "effect_size_name": "rank-biserial r", "samples": r["both_solved"], "alpha": ALPHA, "experiment": "E3"})
+    sig.append({"comparison": f"E3b CL-RPINN vs IPOPT* time per sample {r['scenario']}", "test": "Wilcoxon signed-rank, one-sided",
+                "p_raw": r["time_wilcoxon_p_raw"], "p_adjusted": b, "correction": "Holm over 6", "effect_size": r["time_rank_biserial"],
+                "effect_size_name": "rank-biserial r", "samples": 320, "alpha": ALPHA, "experiment": "E3"})
+tables["E3b"] = rows
+
 # Convergence curves: validation cost loss per epoch, mean and std over seeds
 tables["curves"] = {f"{n}_{t}": {"mean": np.mean([x["loss"]["val_Cost_loss"] for x in data[n, t]["rec"]], axis=0).tolist(),
                                  "std": np.std([x["loss"]["val_Cost_loss"] for x in data[n, t]["rec"]], axis=0).tolist()}
@@ -275,6 +338,6 @@ np.savez_compressed(out / "arrays.npz", **arr)
 clean = lambda o: json.loads(json.dumps(o, default=lambda x: x.item() if hasattr(x, "item") else str(x)).replace("Infinity", "null"))
 (out / "tables.json").write_text(json.dumps(clean(tables), indent=1))
 (out / "significance_full.json").write_text(json.dumps(clean(sig), indent=1))
-for e in ("E0", "E1", "E2", "E3"):
+for e in ("E0", "E1", "E2", "E3", "E3b"):
     print(e, json.dumps(clean(tables[e]))[:3000])
 print("SIG", json.dumps([{k: s[k] for k in ("comparison", "p_raw", "p_adjusted", "effect_size")} for s in clean(sig)]))

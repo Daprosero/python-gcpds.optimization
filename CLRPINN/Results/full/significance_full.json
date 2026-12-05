@@ -315,6 +315,213 @@
   "experiment": "E1"
  },
  {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case8 S",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 4.527839539413356e-72,
+  "p_adjusted": 4.0750555854720206e-71,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   64.01952892155944,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case8 S",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 1.0,
+  "p_adjusted": 1.0,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": null,
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case8 M",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 1.8111358157653425e-71,
+  "p_adjusted": 1.448908652612274e-70,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   63.47736980603338,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case8 M",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 1.0,
+  "p_adjusted": 1.0,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": null,
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case8 D",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 8.156630584998156e-56,
+  "p_adjusted": 5.709641409498709e-55,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   49.38131632242137,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case8 D",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 1.0,
+  "p_adjusted": 1.0,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   0.025641025641025644,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case48 S",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 9.363352709384397e-97,
+  "p_adjusted": 1.1236023251261276e-95,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   86.24817046174448,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case48 S",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 1.0,
+  "p_adjusted": 1.0,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": null,
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case48 M",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 9.363352709384397e-97,
+  "p_adjusted": 1.1236023251261276e-95,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   86.24817046174448,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case48 M",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 0.5,
+  "p_adjusted": 1.0,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   0.1878091107778656,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT solved, squared Weymouth form, ng_case48 D",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 9.363352709384397e-97,
+  "p_adjusted": 1.1236023251261276e-95,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   86.24817046174448,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
+  "comparison": "E1b CL-RPINN vs IPOPT* solved, squared Weymouth form, ng_case48 D",
+  "test": "exact McNemar",
+  "statistic": 0,
+  "p_raw": 0.015625,
+  "p_adjusted": 0.09375,
+  "correction": "Holm over 12",
+  "effect_size": null,
+  "effect_size_name": "matched odds ratio (CL-RPINN solved only / baseline solved only)",
+  "effect_ci": [
+   1.441308518835239,
+   null
+  ],
+  "samples": 320,
+  "alpha": 0.05,
+  "hypothesis": "H2",
+  "experiment": "E1"
+ },
+ {
   "comparison": "E2 CL-RPINN vs v1 log violation ng_case8 balance",
   "test": "Wilcoxon signed-rank, one-sided",
   "statistic": 0.0,
@@ -402,6 +609,150 @@
   "samples": 239,
   "alpha": 0.05,
   "hypothesis": "H4",
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case8 S",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 3.258866789206682e-54,
+  "p_adjusted": 1.9553200735240092e-53,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case8 S",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629433394603341e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case8 M",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 3.258866789206682e-54,
+  "p_adjusted": 1.9553200735240092e-53,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case8 M",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629433394603341e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case8 D",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 6.861111654292051e-13,
+  "p_adjusted": 6.861111654292051e-13,
+  "correction": "Holm over 6",
+  "effect_size": 0.5827927620348242,
+  "effect_size_name": "rank-biserial r",
+  "samples": 202,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case8 D",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629433394603341e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case48 S",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 2.765743535009188e-49,
+  "p_adjusted": 1.1062974140036752e-48,
+  "correction": "Holm over 6",
+  "effect_size": 0.9518302180685358,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case48 S",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629424434970269e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case48 M",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 1.3894515759554448e-22,
+  "p_adjusted": 4.1683547278663345e-22,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 127,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case48 M",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629433394603341e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* cost ng_case48 D",
+  "test": "Wilcoxon signed-rank, two-sided",
+  "p_raw": 1.4210854715202004e-14,
+  "p_adjusted": 2.842170943040401e-14,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 47,
+  "alpha": 0.05,
+  "experiment": "E3"
+ },
+ {
+  "comparison": "E3b CL-RPINN vs IPOPT* time per sample ng_case48 D",
+  "test": "Wilcoxon signed-rank, one-sided",
+  "p_raw": 1.629433394603341e-54,
+  "p_adjusted": 9.776546609821613e-54,
+  "correction": "Holm over 6",
+  "effect_size": 1.0,
+  "effect_size_name": "rank-biserial r",
+  "samples": 320,
+  "alpha": 0.05,
   "experiment": "E3"
  }
 ]
