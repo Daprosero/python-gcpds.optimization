@@ -2,7 +2,7 @@
 
 ## CL-RPINN: reproducing the paper
 
-This repository holds the code, the data and the notebooks behind the paper *CL-RPINN: A Feasible-by-Construction Closure-Layer Regularized Physics-Informed Neural Network for Steady-State Natural Gas Dispatch* (Pérez-Rosero, Montes-Monsalve and Álvarez-Meza, submitted to RACCEFYN). Every table, statistic and figure of the paper can be regenerated from this repository, either from the committed results in minutes or by rerunning the experiments from scratch.
+This repository holds the code, the data and the notebooks behind the paper *CL-RPINN: A Regularized Physics-Informed Neural Network to Support Steady-State Natural Gas Dispatch* (Pérez-Rosero, Montes-Monsalve and Álvarez-Meza, submitted to RACCEFYN). Every table, statistic and figure of the paper can be regenerated from this repository, either from the committed results in minutes or by rerunning the experiments from scratch.
 
 ### Setup
 
