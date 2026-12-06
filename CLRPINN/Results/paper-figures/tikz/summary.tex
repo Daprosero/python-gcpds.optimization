@@ -1,0 +1,246 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usetikzlibrary{positioning,fit,arrows.meta,calc}
+% Sizes stay inside the print range (0.70-0.90 x the 11 pt body).
+\DeclareMathSizes{8.3}{8.3}{8}{8}
+\DeclareMathSizes{9}{9}{8}{8}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\definecolor{ink}{HTML}{20252B}
+\definecolor{net}{HTML}{3E9B5F}
+\definecolor{sol}{HTML}{E08A2E}
+\definecolor{focal}{HTML}{E09F3E}
+\definecolor{muted}{HTML}{8A9099}
+\definecolor{bad}{HTML}{C8453A}
+\definecolor{zoneA}{HTML}{4F7CAC}
+\definecolor{zoneB}{HTML}{8E6FB5}
+\pgfdeclarelayer{wash}
+\pgfdeclarelayer{back}
+\pgfsetlayers{back,wash,main}
+\tikzset{
+  lbl/.style={font=\fontsize{8.3}{9.96}\selectfont, text=ink, align=center},
+  ttl/.style={font=\fontsize{9}{10.8}\selectfont\bfseries, text=ink,
+    align=left, inner sep=1pt},
+  badge/.style={circle, draw=focal, fill=focal!25, line width=1.3pt,
+    inner sep=1pt, minimum size=4.3mm,
+    font=\fontsize{9}{10.8}\selectfont\bfseries, text=ink},
+  pill/.style={lbl, rounded corners=5pt, draw=#1, fill=#1!12,
+    line width=1.3pt, inner sep=2.5pt},
+  blk/.style={lbl, rounded corners=2pt, draw=ink!55, fill=white,
+    line width=1.3pt, inner sep=2.5pt},
+  stage/.style={draw=ink!45, fill=white, line width=1.3pt, rounded corners=4pt},
+  cstage/.style={draw=focal, fill=focal!9, line width=1.8pt, rounded corners=4pt},
+  panel/.style={draw=focal, fill=focal!9, line width=1.8pt,
+    rounded corners=4pt, inner sep=1.8mm},
+  wash/.style={fill=#1, rounded corners=5pt},
+  gnode/.style={circle, fill=#1, inner sep=0pt, minimum size=1.8mm},
+  hnode/.style={circle, draw=ink!35, line width=0.9pt, fill=white,
+    inner sep=0pt, minimum size=2.3mm},
+  pnode/.style={circle, draw=ink, line width=1pt, fill=#1, inner sep=0pt,
+    minimum size=2.6mm},
+  empty/.style={line width=1.3pt, draw=#1, dash pattern=on 2pt off 1.5pt},
+  arcN/.style={-{Stealth[length=2mm,width=1.8mm]}, line width=2pt, draw=net},
+  arcG/.style={-{Stealth[length=2mm,width=1.8mm]}, line width=2pt, draw=ink!25},
+  pf/.style={-{Stealth[length=1.9mm,width=1.6mm]}, line width=#1, draw=sol},
+  dem/.style={-{Stealth[length=1.8mm,width=1.5mm]}, line width=1.3pt, draw=ink!55},
+  flow/.style={-{Stealth[length=2.4mm,width=2mm]}, line width=1.7pt, draw=ink},
+  bus/.style={line width=1.7pt, draw=ink},
+  grad/.style={-{Stealth[length=2.2mm,width=1.8mm]}, line width=1.5pt,
+    draw=muted, dashed},
+}
+% Example network, local coordinates: source at (0,0).
+% Zone A: source, n1, n2, n3 (one loop). Compressor between n3 and n4.
+% Zone B: n4, n5, n6 (radial).
+\newcommand{\Washes}[1]{%
+  \begin{pgfonlayer}{wash}
+  \fill[wash=zoneA!#1] (-0.35,-0.85) rectangle (2.6,1.05);
+  \fill[wash=zoneB!#1] (3.45,-0.85) rectangle (4.95,1.05);
+  \end{pgfonlayer}}
+\newcommand{\Base}{%
+  \node[rectangle, fill=white, draw=ink, line width=1.2pt, minimum size=2.8mm,
+    inner sep=0pt] at (0,0) {};
+  \node[circle, draw=ink, fill=white, line width=1.2pt, minimum size=4.2mm,
+    inner sep=0pt] at (3.0,0) {};
+  \draw[line width=0.9pt, ink] (2.86,0.14) -- (3.15,0.07);
+  \draw[line width=0.9pt, ink] (2.86,-0.14) -- (3.15,-0.07);
+  \draw[dem] (1.6,0.75) -- (1.6,1.2);
+  \draw[dem] (4.4,0.6) -- (4.85,0.6);
+  \draw[dem] (4.4,-0.6) -- (4.85,-0.6);}
+% Unknown node pressures: hollow gray nodes.
+\newcommand{\Hollow}{%
+  \foreach \p in {(0.9,0),(1.6,0.75),(2.3,0),(3.7,0),(4.4,0.6),(4.4,-0.6)}
+    { \node[hnode] at \p {}; }}
+% Node pressures set by the solver: orange shades.
+\newcommand{\Pressures}{%
+  \foreach \p/\c in {(0.9,0)/sol!95,(1.6,0.75)/sol!60,(2.3,0)/sol!40,
+                     (3.7,0)/sol!85,(4.4,0.6)/sol!55,(4.4,-0.6)/sol!55}
+    { \node[pnode=\c] at \p {}; }}
+% Source and compressor flows. #1: arcN (network) or arcG (unused here).
+\newcommand{\Arcs}[1]{%
+  \draw[#1] (0.15,0) -- (0.82,0);
+  \draw[#1, -] (2.38,0) -- (2.79,0);
+  \draw[#1] (3.21,0) -- (3.62,0);}
+% Network flows shifted by the zone solver: green over an orange edge.
+\newcommand{\ArcsAdj}{%
+  \draw[line width=3.8pt, draw=sol, -{Stealth[length=2.7mm,width=2.9mm]}]
+    (0.13,0) -- (0.86,0);
+  \draw[line width=3.8pt, draw=sol] (2.36,0) -- (2.79,0);
+  \draw[line width=3.8pt, draw=sol, -{Stealth[length=2.7mm,width=2.9mm]}]
+    (3.21,0) -- (3.66,0);
+  \Arcs{arcN}}
+\newcommand{\EmptyPipes}[1]{%
+  \draw[empty=#1] (0.9,0) -- (1.6,0.75) -- (2.3,0) -- cycle;
+  \draw[empty=#1] (3.7,0) -- (4.4,0.6);
+  \draw[empty=#1] (3.7,0) -- (4.4,-0.6);}
+\newcommand{\FullPipes}{%
+  \draw[pf=1.7pt] (0.98,0.08) -- (1.53,0.67);
+  \draw[pf=0.9pt] (1.67,0.67) -- (2.22,0.08);
+  \draw[pf=2.1pt] (1.0,0) -- (2.2,0);
+  \draw[pf=1.5pt] (3.78,0.07) -- (4.32,0.53);
+  \draw[pf=1.5pt] (3.78,-0.07) -- (4.32,-0.53);}
+% Pressure level of each zone as a dial: #1 dial, #2 window (shaded), #3 needle.
+\newcommand{\Bars}[3]{%
+  \foreach \x/\y in {0.22/0.5,3.85/0.55} {
+    \fill[#2] (\x,\y) -- ++(150:0.27) arc (150:45:0.27) -- cycle;
+    \draw[#1, line width=0.9pt] ($(\x,\y)+(0.27,0)$) arc (0:180:0.27) -- cycle;
+    \draw[#3, line width=1.5pt] (\x,\y) -- ++(105:0.25);
+    \fill[#3] (\x,\y) circle (0.045);
+  }}
+% One dial: #1 x, #2 y, #3 window fill, #4 needle color, #5 needle angle.
+\newcommand{\Dial}[5]{%
+  \fill[#3] (#1,#2) -- ++(150:0.27) arc (150:45:0.27) -- cycle;
+  \draw[ink!60, line width=0.9pt] ($(#1,#2)+(0.27,0)$) arc (0:180:0.27) -- cycle;
+  \draw[#4, line width=1.5pt] (#1,#2) -- ++(#5:0.25);
+  \fill[#4] (#1,#2) circle (0.045);}
+\newcommand{\Tag}[3]{% #1 position, #2 color, #3 text
+  \node[lbl, text=#2, font=\fontsize{8.3}{9.96}\selectfont\bfseries] at #1 {#3};}
+\newcommand{\ZoneTags}[1]{%
+  \node[lbl, text=zoneA!80!ink, font=\fontsize{8.3}{9.96}\selectfont\bfseries]
+    at (1.6,-0.55) {A#1};
+  \node[lbl, text=zoneB!80!ink, font=\fontsize{8.3}{9.96}\selectfont\bfseries]
+    at (4.72,0.02) {B#1};}
+% Full-size frame (rows 1 and 4): #1 origin, #2 title, #3 text.
+\newcommand{\Frame}[3]{%
+  \begin{pgfonlayer}{back}
+  \draw[stage] ($#1+(-0.5,-1.15)$) rectangle ($#1+(5.05,1.85)$);
+  \end{pgfonlayer}
+  \node[ttl, anchor=west] at ($#1+(-0.35,1.5)$) {#2};
+}
+% Column frame (rows 2 and 3), drawn at 0.78 scale:
+% #1 style, #2 origin, #3 title, #4 badge or empty, #5 text, #6 drawing.
+\newcommand{\Col}[6]{%
+  \begin{scope}[shift={#2}, scale=0.78]
+  \begin{pgfonlayer}{back}
+  \draw[#1] (-0.55,-1.15) rectangle (5.1,2.0);
+  \end{pgfonlayer}
+  \ifx\relax#4\relax
+    \node[ttl, anchor=west] at (-0.42,1.62) {#3};
+  \else
+    \node[badge] (bb) at (-0.2,1.62) {#4};
+    \node[ttl, right=1mm of bb] {#3};
+  \fi
+  #6
+  \end{scope}}
+
+\tikzset{
+  refN/.style={circle, draw=ink, line width=1pt, fill=net, inner sep=0pt,
+    minimum size=2.8mm},
+  refA/.style={circle, draw=sol, line width=1.9pt, fill=net, inner sep=0pt,
+    minimum size=3.2mm},
+}
+% Pressure of the first (reference) node of each zone: n1 in A, n4 in B.
+\newcommand{\RefN}{\node[refN] at (0.9,0) {}; \node[refN] at (3.7,0) {};}
+\newcommand{\RefA}{\node[refA] at (0.9,0) {}; \node[refA] at (3.7,0) {};}
+% Other nodes still unknown.
+\newcommand{\OthersHollow}{%
+  \foreach \p in {(1.6,0.75),(2.3,0),(4.4,0.6),(4.4,-0.6)} { \node[hnode] at \p {}; }}
+% Other nodes set by the solver.
+\newcommand{\OthersSolved}{%
+  \foreach \p/\c in {(1.6,0.75)/sol!60,(2.3,0)/sol!40,(4.4,0.6)/sol!55,(4.4,-0.6)/sol!55}
+    { \node[pnode=\c] at \p {}; }}
+
+\begin{document}
+\begin{tikzpicture}
+
+% ---- Row 1: demand, double backbone, what the networks output -------------
+\node[pill=ink, text width=15mm] (z) at (0.85,0) {demand at each consumer $\mathbf{z}_r$};
+\node[blk, minimum width=17mm, minimum height=13mm] (nn) at (2.95,0) {};
+\foreach \i/\x/\k in {0/-0.5/3,1/0/4,2/0.5/3} {
+  \foreach \j in {1,...,\k} {
+    \coordinate (u\i\j) at ($(nn.center)+(\x,{0.24*(\j-(\k+1)/2)})$);
+  }
+}
+\foreach \a in {1,2,3} { \foreach \b in {1,2,3,4} {
+  \draw[ink!35, line width=0.5pt] (u0\a) -- (u1\b); } }
+\foreach \a in {1,2,3,4} { \foreach \b in {1,2,3} {
+  \draw[ink!35, line width=0.5pt] (u1\a) -- (u2\b); } }
+\foreach \i/\k in {0/3,1/4,2/3} { \foreach \j in {1,...,\k} {
+  \node[circle, fill=net, inner sep=0pt, minimum size=1.5mm] at (u\i\j) {}; } }
+\node[lbl, text width=28mm, below=0.8mm of nn] {shared backbone};
+\node[blk, draw=net, fill=net!12, text width=11mm] (fh) at (4.8,0.62) {flow head};
+\node[blk, draw=net, fill=net!12, text width=11mm] (ph) at (4.8,-0.62) {pressure head};
+\draw[flow] (z) -- (nn);
+\draw[flow] (nn.east) -- (fh.west);
+\draw[flow] (nn.east) -- (ph.west);
+
+\coordinate (N) at (6.9,0);
+\Frame{(N)}{What the networks output}{}
+\begin{scope}[shift={(N)}]
+\Washes{8} \EmptyPipes{ink!25} \Arcs{arcN} \Base \OthersHollow \RefN \ZoneTags{}
+\end{scope}
+\draw[flow] (fh.east) -- ($(N)+(-0.5,0.62)$);
+\draw[flow] (ph.east) -- ($(N)+(-0.5,-0.62)$);
+
+% Legend: flow glyph, node glyph, meaning.
+\begin{scope}[shift={(12.4,1.45)}]
+\draw[arcN] (0,0) -- (0.55,0); \node[refN] at (0.85,0) {};
+\node[lbl, anchor=west, align=left, text width=21mm] at (1.05,0) {from a neural network};
+\draw[line width=3.8pt, draw=sol, -{Stealth[length=2.7mm,width=2.9mm]}] (0,-0.95) -- (0.59,-0.95);
+\draw[arcN] (0,-0.95) -- (0.55,-0.95); \node[refA] at (0.85,-0.95) {};
+\node[lbl, anchor=west, align=left, text width=21mm] at (1.05,-0.95) {from a network, adjusted by a solver};
+\draw[pf=1.7pt] (0,-1.9) -- (0.55,-1.9); \node[pnode=sol!60] at (0.85,-1.9) {};
+\node[lbl, anchor=west, align=left, text width=21mm] at (1.05,-1.9) {from a solver};
+\draw[empty=ink!25] (0,-2.45) -- (0.55,-2.45); \node[hnode] at (0.85,-2.45) {};
+\node[lbl, anchor=west, align=left, text width=21mm] at (1.05,-2.45) {still unknown};
+\end{scope}
+
+% ---- Into the solvers -------------------------------------------------------
+\draw[bus] ($(N)+(2.27,-1.15)$) -- ($(N)+(2.27,-1.45)$) -- (2.40,-1.45);
+\draw[flow] (2.40,-1.45) -- (2.40,-1.75);
+
+% ---- The three solvers, in order --------------------------------------------
+% node: Exact zone balance
+\Col{cstage}{(0.63,-3.31)}{Zone solver}{1}{}{%
+  \Washes{18} \EmptyPipes{ink!20} \ArcsAdj \Base \OthersHollow \RefN
+  \ZoneTags{\,$\checkmark$}}
+% node: Exact gas physics
+\Col{cstage}{(6.03,-3.31)}{Loop solver}{2}{}{%
+  \Washes{6} \FullPipes \ArcsAdj \Base \OthersHollow \RefN}
+\Col{cstage}{(11.43,-3.31)}{Pressure solver}{2}{}{%
+  \Washes{6} \FullPipes \ArcsAdj \Base \OthersSolved \RefA
+  \node[lbl] at (1.6,-0.32) {$\times\,\mu_r$};}
+\draw[flow] (4.61,-3.31) -- (5.60,-3.31);
+\draw[flow] (10.01,-3.31) -- (11.0,-3.31);
+
+% ---- Cost ----------------------------------------------------------------
+\node[blk, text width=30mm] (cost) at (13.2,-5.55)
+  {operating cost, the only term of the loss};
+\node[badge, anchor=south west] (b3) at ($(cost.north west)+(0,1.2mm)$) {3};
+% node: Cost-only learning
+\node[ttl, anchor=west] (t3) at ($(b3.east)+(1mm,0)$) {Cost-only learning};
+\begin{pgfonlayer}{back}
+\node[panel, fit=(b3)(t3)(cost)] (p3) {};
+\end{pgfonlayer}
+\draw[flow] (13.2,-4.21) -- (p3.north -| 13.2,0);
+
+% ---- Gradient: back to the flow head only ----------------------------------
+\draw[grad] (p3.west) -- (-0.4,0 |- p3.west) -- (-0.4,2.35) -- (fh.north |- 0,2.35) -- (fh.north);
+\node[lbl, anchor=south, fill=white, inner sep=1pt] at (2.6,2.35)
+  {training gradient (flow head only)};
+\node[lbl, anchor=south, fill=white, inner sep=1pt] at (5.5,0 |- p3.west)
+  {through the solvers by implicit differentiation};
+
+\end{tikzpicture}
+\end{document}

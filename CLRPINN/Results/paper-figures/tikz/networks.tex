@@ -1,0 +1,156 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{20252B}
+\definecolor{zoneA}{HTML}{4F7CAC}
+\definecolor{sol}{HTML}{E08A2E}
+\definecolor{net}{HTML}{3E9B5F}
+\tikzset{
+  lbl/.style={font=\fontsize{8.3}{9.96}\selectfont, text=ink, align=left},
+  ttl/.style={font=\fontsize{9}{10.8}\selectfont\bfseries, text=ink, align=left, inner sep=1pt},
+  stage/.style={draw=ink!45, fill=white, line width=1.3pt, rounded corners=4pt},
+  pipe/.style={line width=1.1pt, draw=ink!35},
+  lpipe/.style={line width=1.7pt, draw=zoneA},
+  cedge/.style={line width=1.1pt, draw=ink!35},
+  dnode/.style={circle, fill=ink!75, inner sep=0pt, minimum size=#1},
+  hnode/.style={circle, draw=ink!45, line width=0.8pt, fill=white, inner sep=0pt, minimum size=#1},
+  src/.style={rectangle, fill=white, draw=ink, line width=1.1pt, inner sep=0pt, minimum size=#1},
+}
+\newcommand{\Comp}[3]{% at, size, angle
+  \begin{scope}[shift={#1}, rotate=#3, scale=#2]
+  \node[circle, draw=ink, fill=white, line width=1.1pt, minimum size=#2*4.2mm, inner sep=0pt] at (0,0) {};
+  \draw[line width=0.8pt, ink] (-0.14,0.14) -- (0.15,0.07);
+  \draw[line width=0.8pt, ink] (-0.14,-0.14) -- (0.15,-0.07);
+  \end{scope}}
+\begin{document}
+\begin{tikzpicture}
+\draw[stage] (-0.3,-0.35) rectangle (4.3,5.35);
+\draw[pipe] (0.000,2.500) -- (0.884,2.500);
+\draw[lpipe] (2.691,2.500) -- (3.475,2.952);
+\draw[lpipe] (2.691,2.500) -- (3.475,2.048);
+\draw[lpipe] (3.475,2.952) -- (3.475,2.048);
+\draw[pipe] (3.475,2.048) -- (4.000,1.292);
+\draw[pipe] (3.475,2.952) -- (4.000,3.708);
+\draw[cedge] (0.884,2.500) -- (1.775,2.500);
+\draw[cedge] (1.775,2.500) -- (2.691,2.500);
+\node[hnode=2.8mm] at (0.884,2.500) {};
+\node[hnode=2.8mm] at (1.775,2.500) {};
+\node[hnode=2.8mm] at (2.691,2.500) {};
+\node[hnode=2.8mm] at (3.475,2.952) {};
+\node[hnode=2.8mm] at (3.475,2.048) {};
+\node[dnode=2.8mm] at (4.000,1.292) {};
+\node[dnode=2.8mm] at (4.000,3.708) {};
+\node[src=3.50mm] at (0.000,2.500) {};
+\Comp{(1.330,2.500)}{0.95}{0.0}
+\Comp{(2.233,2.500)}{0.95}{-0.0}
+\draw[stage] (4.6000000000000005,-0.35) rectangle (15.100000000000001,5.35);
+\draw[pipe] (6.635,4.614) -- (6.928,4.130);
+\draw[pipe] (5.474,1.001) -- (5.798,1.460);
+\draw[pipe] (5.798,1.460) -- (5.979,2.029);
+\draw[pipe] (4.900,2.426) -- (5.443,2.293);
+\draw[pipe] (5.443,2.293) -- (5.979,2.029);
+\draw[pipe] (5.979,2.029) -- (6.516,2.285);
+\draw[pipe] (7.206,3.608) -- (7.457,3.031);
+\draw[pipe] (7.006,2.608) -- (7.457,3.031);
+\draw[pipe] (7.457,3.031) -- (8.061,2.924);
+\draw[lpipe] (8.663,2.893) -- (9.095,2.478);
+\draw[lpipe] (9.095,2.478) -- (9.702,2.343);
+\draw[pipe] (9.548,1.770) -- (9.702,2.343);
+\draw[lpipe] (9.702,2.343) -- (10.258,2.640);
+\draw[lpipe] (8.663,2.893) -- (9.176,3.246);
+\draw[pipe] (9.176,3.246) -- (9.102,3.828);
+\draw[lpipe] (9.176,3.246) -- (9.773,3.038);
+\draw[lpipe] (9.773,3.038) -- (10.258,2.640);
+\draw[pipe] (11.155,3.547) -- (11.698,3.876);
+\draw[pipe] (11.698,3.876) -- (11.566,4.466);
+\draw[pipe] (11.698,3.876) -- (12.341,3.883);
+\draw[lpipe] (12.341,3.883) -- (12.712,3.418);
+\draw[lpipe] (12.712,3.418) -- (12.779,2.847);
+\draw[lpipe] (12.779,2.847) -- (13.093,2.332);
+\draw[lpipe] (13.093,2.332) -- (13.510,1.886);
+\draw[lpipe] (13.510,1.886) -- (14.027,1.439);
+\draw[lpipe] (14.027,1.439) -- (13.721,1.386);
+\draw[lpipe] (12.712,3.418) -- (13.289,3.386);
+\draw[lpipe] (13.289,3.386) -- (13.759,3.007);
+\draw[lpipe] (13.759,3.007) -- (14.059,2.482);
+\draw[lpipe] (14.059,2.482) -- (14.251,1.974);
+\draw[lpipe] (12.341,3.883) -- (12.771,4.369);
+\draw[lpipe] (12.771,4.369) -- (13.400,4.494);
+\draw[lpipe] (13.400,4.494) -- (14.028,4.262);
+\draw[lpipe] (14.028,4.262) -- (14.522,3.784);
+\draw[lpipe] (14.522,3.784) -- (14.800,3.145);
+\draw[lpipe] (14.800,3.145) -- (14.741,2.450);
+\draw[lpipe] (14.251,1.974) -- (14.741,2.450);
+\draw[lpipe] (13.721,1.386) -- (14.251,1.974);
+\draw[pipe] (13.221,0.944) -- (13.721,1.386);
+\draw[pipe] (13.221,0.944) -- (13.441,0.386);
+\draw[pipe] (12.569,0.828) -- (13.221,0.944);
+\draw[pipe] (10.880,1.504) -- (11.345,1.085);
+\draw[pipe] (11.345,1.085) -- (11.931,0.855);
+\draw[cedge] (6.928,4.130) -- (7.206,3.608);
+\draw[cedge] (6.516,2.285) -- (7.006,2.608);
+\draw[cedge] (8.061,2.924) -- (8.663,2.893);
+\draw[cedge] (10.258,2.640) -- (10.560,2.059);
+\draw[cedge] (10.258,2.640) -- (10.693,3.121);
+\draw[cedge] (10.560,2.059) -- (10.880,1.504);
+\draw[cedge] (10.693,3.121) -- (11.155,3.547);
+\draw[cedge] (11.931,0.855) -- (12.569,0.828);
+\node[hnode=2.2mm] at (6.516,2.285) {};
+\node[hnode=2.2mm] at (6.928,4.130) {};
+\node[dnode=2.2mm] at (7.206,3.608) {};
+\node[hnode=2.2mm] at (7.006,2.608) {};
+\node[dnode=2.2mm] at (7.457,3.031) {};
+\node[hnode=2.2mm] at (8.061,2.924) {};
+\node[hnode=2.2mm] at (8.663,2.893) {};
+\node[hnode=2.2mm] at (9.095,2.478) {};
+\node[dnode=2.2mm] at (9.102,3.828) {};
+\node[hnode=2.2mm] at (9.176,3.246) {};
+\node[hnode=2.2mm] at (9.702,2.343) {};
+\node[hnode=2.2mm] at (10.560,2.059) {};
+\node[hnode=2.2mm] at (10.880,1.504) {};
+\node[dnode=2.2mm] at (11.345,1.085) {};
+\node[hnode=2.2mm] at (11.931,0.855) {};
+\node[dnode=2.2mm] at (11.155,3.547) {};
+\node[hnode=2.2mm] at (11.698,3.876) {};
+\node[dnode=2.2mm] at (11.566,4.466) {};
+\node[hnode=2.2mm] at (12.341,3.883) {};
+\node[hnode=2.2mm] at (12.712,3.418) {};
+\node[dnode=2.2mm] at (12.779,2.847) {};
+\node[dnode=2.2mm] at (13.093,2.332) {};
+\node[hnode=2.2mm] at (13.510,1.886) {};
+\node[dnode=2.2mm] at (14.027,1.439) {};
+\node[dnode=2.2mm] at (13.289,3.386) {};
+\node[dnode=2.2mm] at (13.759,3.007) {};
+\node[dnode=2.2mm] at (14.059,2.482) {};
+\node[hnode=2.2mm] at (12.771,4.369) {};
+\node[dnode=2.2mm] at (13.400,4.494) {};
+\node[dnode=2.2mm] at (14.028,4.262) {};
+\node[dnode=2.2mm] at (14.522,3.784) {};
+\node[dnode=2.2mm] at (14.800,3.145) {};
+\node[dnode=2.2mm] at (14.741,2.450) {};
+\node[dnode=2.2mm] at (14.251,1.974) {};
+\node[dnode=2.2mm] at (13.721,1.386) {};
+\node[dnode=2.2mm] at (13.221,0.944) {};
+\node[dnode=2.2mm] at (12.569,0.828) {};
+\node[dnode=2.2mm] at (13.441,0.386) {};
+\node[hnode=2.2mm] at (10.693,3.121) {};
+\node[src=2.75mm] at (6.635,4.614) {};
+\node[src=2.75mm] at (5.474,1.001) {};
+\node[src=2.75mm] at (5.798,1.460) {};
+\node[src=2.75mm] at (4.900,2.426) {};
+\node[src=2.75mm] at (5.443,2.293) {};
+\node[src=2.75mm] at (5.979,2.029) {};
+\node[src=2.75mm] at (9.548,1.770) {};
+\node[src=2.75mm] at (9.773,3.038) {};
+\node[src=2.75mm] at (10.258,2.640) {};
+\Comp{(7.067,3.869)}{0.72}{-61.9}
+\Comp{(6.761,2.447)}{0.72}{33.4}
+\Comp{(8.362,2.908)}{0.72}{-3.0}
+\Comp{(10.409,2.349)}{0.72}{-62.5}
+\Comp{(10.475,2.881)}{0.72}{47.8}
+\Comp{(10.720,1.781)}{0.72}{-60.0}
+\Comp{(10.924,3.334)}{0.72}{42.7}
+\Comp{(12.250,0.842)}{0.72}{-2.5}
+\end{tikzpicture}
+\end{document}

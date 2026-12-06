@@ -167,3 +167,8 @@ CLRPINN/Results/full-run/**/log.txt
 CLRPINN/Results/full-run/**/train.log
 CLRPINN/Results/**/*.weights.h5
 .DS_Store
+
+# Notebook run logs
+CLRPINN/Results/full/analysis.log
+CLRPINN/Results/paper-figures/figures.log
+CLRPINN/Notebooks/.ipynb_checkpoints/
