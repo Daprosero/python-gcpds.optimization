@@ -101,9 +101,16 @@ for net in NETS:
         cv = [viol(path, X, d["F"], d["P"]) for d in preds]
         theta = []
         for r in runs:
+            # The per-sample capacity scale is cached beside the predictions (theta_*.npy, committed), so the
+            # analysis replays without the trained weights; it is recomputed from the weights when absent.
+            run_dir = fetched / r["slug"] / "out" / tip
+            cache = run_dir / f"theta_{net}_seed{r['seed']}.npy"
+            if cache.exists():
+                theta.append(np.load(cache)); continue
             m = clr.flow_model_v2(path, seed=pr._seed(r["seed"], "clrpinn", net, tip))
-            m.load_weights(str(fetched / r["slug"] / "out" / tip / f"model_{net}_seed{r['seed']}.weights.h5"))
+            m.load_weights(str(run_dir / f"model_{net}_seed{r['seed']}.weights.h5"))
             theta.append(tf.keras.Model(m.inputs, m.get_layer("capacity").output[2]).predict(X, verbose=0)[:, 0])
+            np.save(cache, theta[-1])
         rec = [json.load(open(fetched / r["slug"] / "out" / tip / f"record_{net}_seed{r['seed']}.json")) for r in runs]
         # IPOPT on ng_case8 was rerun on the timing machine (Mac, GEKKO 1.3.3); IPOPT* and the 48-node solves were run there too.
         base = (ROOT / "CLRPINN/Data/net48-run" / tip) if net == "48" else (ROOT / "RPINN/Data/v1-paper-run" / tip)

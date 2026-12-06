@@ -9,7 +9,8 @@ R5 training and per-sample prediction or solve time (columns: networks)
 RPINN (the published model) runs only on ng_case8; its cost per sample is recomputed here from
 its stored predictions, exactly as tools/full_analysis.py computes it.
 
-Usage: PYTHONPATH=src python tools/results_figures.py ANALYSIS_DIR OUT_DIR PS_FIGURES_KIT
+Usage: PYTHONPATH=src python tools/results_figures.py ANALYSIS_DIR OUT_DIR [PS_FIGURES_KIT]
+(the style kit defaults to tools/ps_figures.py, vendored from the paper workspace)
 """
 import importlib.util, json, sys
 from pathlib import Path
@@ -21,7 +22,8 @@ import numpy as np
 
 from CLRPINN import model as clr, feasibility as fz, poc_runs as p
 
-ana, out, kit = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+ana, out = Path(sys.argv[1]), Path(sys.argv[2])
+kit = sys.argv[3] if len(sys.argv) > 3 else str(Path(__file__).with_name("ps_figures.py"))
 spec = importlib.util.spec_from_file_location("ps_figures", kit); psf = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(psf)
 A = np.load(ana / "arrays.npz"); T = json.load(open(ana / "tables.json"))
