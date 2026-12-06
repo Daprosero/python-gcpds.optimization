@@ -18,7 +18,7 @@ Branch: feat/clrpinn-reproducibility (from test/weight-regularization @ 73e0739)
 - T3 Notebook 04_analysis (S1, S4). Status: done, ef3c491; Tables 3-4 match paper row for row; Table 2 counts match.
 - T4 Notebook 05_paper_figures (S2). Status: done, ef3c491; 8/8 figures identical up to PDF timestamps/ID.
 - T5 README (S5). Status: done (this commit).
-- T6 Paper Code Availability (S7). Status: open.
+- T6 Paper Code Availability (S7). Status: done in the paper workspace (cites 6bc9d35); valid once the branch is pushed.
 
 ## Log
 - L1 (2026-12-05) "sabes que falta, los notebooks que generen los resultados o las pruebas que se hicieron y un caderno que genere exactamente las graficas del paper, es decir hay que subir los datos minimos o generar los datos que producen esos resutados, dejanod los cuadernos que genrean los datos con la mision de sobreeescribir esos results de las tablas y figuras para que sea replicable compeltamente por alguien, y actualiar el readme, cómo lo ves ???"
